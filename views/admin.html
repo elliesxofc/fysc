@@ -68,9 +68,9 @@
 <div class="container">
     <div class="input-container">
         <label for="adminPassword">Admin password:</label>
-        <input type="password" id="adminPassword" placeholder="from adminConfig.json" autocomplete="current-password">
+        <input type="password" id="adminPassword" placeholder="from admin_panel_secret.json" autocomplete="current-password">
         <a class="link-button" href="commands.html">Commands hub &rarr;</a>
-        <div class="hint">Set it in adminConfig.json next to server.js ("adminPassword"). It stays in this tab only.</div>
+        <div class="hint">Set it in admin_panel_secret.json next to server.js ("password"). It stays in this tab only.</div>
     </div>
 
     <div class="spacer"></div>
@@ -133,13 +133,17 @@
         return pw.value;
     }
 
+    // rename, add and remove need the admin password too (sent as a header)
+    function adminHeaders() { return { 'X-Admin-Secret': pw.value }; }
+
     function changeUsername() {
+        if (!getAdminSecret()) return;
         const channelId = document.getElementById('channelId').value.trim();
         const newUsername = document.getElementById('newUsername').value;
 
         if (channelId && newUsername) {
             const url = `rename/${encodeURIComponent(channelId)}?to=${encodeURIComponent(newUsername)}`;
-            fetch(url)
+            fetch(url, { headers: adminHeaders() })
                 .then(response => response.text())
                 .then(data => {
                     alert('Username changed successfully: ' + data);
@@ -189,7 +193,7 @@
             })
             .fail(function(error) {
                 console.error('Error:', error);
-                alert('Failed to set subcount.');
+                alert(error.status === 403 ? 'Wrong admin password.' : error.status === 404 ? 'No channel with that ID.' : 'Failed to set subcount.');
             });
         } else {
             alert('Please enter both Channel ID and subcount.');
@@ -218,7 +222,7 @@
             })
             .fail(function(error) {
                 console.error('Error:', error);
-                alert(error.status === 401 ? 'Wrong admin password.' : 'Failed to set growth.');
+                alert(error.status === 403 ? 'Wrong admin password.' : error.status === 404 ? 'No channel with that ID.' : 'Failed to set growth.');
             });
         } else {
             alert('Please enter both Channel ID and sub gain amount.');
@@ -226,13 +230,15 @@
     }
 
     function removeChannel() {
+        if (!getAdminSecret()) return;
         const channelId = document.getElementById('removeChannelId').value.trim();
 
         if (channelId) {
             if (!confirm('Reset ' + channelId + ' to 0 subs and 0 growth?')) return;
             const url = `removeChannel/${encodeURIComponent(channelId)}`;
-            fetch(url)
+            fetch(url, { headers: adminHeaders() })
                 .then(response => {
+                    if (response.status === 403) throw new Error('wrong admin password');
                     if (!response.ok) {
                         throw new Error('Network response was not ok: ' + response.statusText);
                     }
@@ -251,12 +257,14 @@
     }
 
     function addChannel() {
+        if (!getAdminSecret()) return;
         const channelId = document.getElementById('addChannelId').value.trim();
 
         if (channelId) {
             const url = `postNewChannel/${encodeURIComponent(channelId)}`;
-            fetch(url)
+            fetch(url, { headers: adminHeaders() })
                 .then(response => {
+                    if (response.status === 403) throw new Error('wrong admin password');
                     if (!response.ok) {
                         throw new Error('Network response was not ok: ' + response.statusText);
                     }

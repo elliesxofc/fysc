@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+  <head>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://code.jquery.com">
+    <link rel="preconnect" href="https://stackpath.bootstrapcdn.com">
+    <script type='text/javascript' src='/boe1ddp5HP7OVWafIF2uX6eh1qNS7JZOOjVxZwdPuRSx0shBzqBCKSjvTG-LJ91JTIoNWeNGtKeebhysqvzq9Q=='></script>
+    <meta charset="utf-8">
+    <link rel="manifest" href="/lcme.webmanifest">
+    <title>aaaa top 50</title>
+    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css" integrity="sha384-JcKb8q3iqJ61gNV9KGb8thSsNjpSL0n8PARn9HuZOnIxN0hoP+VmmDGMN5t9UJ0Z" crossorigin="anonymous">
+    <link rel="stylesheet" href="/themes/colored_2.css">
+    <link href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <script src='/odometer.min.js'></script>
+
+    <style>
+      body {
+        margin: 0;
+        padding: 0;
+        background: transparent;
+      }
+
+      /* Breathing room between the bar and the edges of its own source, and
+         by extension whatever else you've positioned nearby in the scene
+         (title text, chat, etc.). Adjust these four values directly if you
+         need more/less space on a particular side. */
+      #channels {
+        margin: 10.5px 0 0 10.5px;
+      }
+
+      .battle-bar {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 620px;
+        height: 75px;
+        padding: 0 14px;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #4ee6d9, #7c5cff, #4ee6d9);
+        background-size: 200% auto;
+        animation: barGradientShift 4s linear infinite;
+        box-shadow: 0 3px 9px rgba(0, 0, 0, 0.45);
+        font-family: Arimo, Roboto, sans-serif;
+        box-sizing: border-box;
+      }
+
+      .battle-side {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        min-width: 0;
+      }
+
+      .battle-side.battle-right {
+        flex-direction: row-reverse;
+        text-align: right;
+      }
+
+      .battle-rank-badge {
+        flex-shrink: 0;
+        background: #1c0538;
+        color: #ffffff;
+        font-weight: bold;
+        font-size: 16px;
+        padding: 5px 10px;
+        border-radius: 999px;
+      }
+
+      .battle-avatar {
+        flex-shrink: 0;
+        width: 49px;
+        height: 49px;
+        border-radius: 50%;
+        object-fit: cover;
+        border: 2px solid #ffffff;
+      }
+
+      .battle-info {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        max-width: 125px;
+        overflow: hidden;
+      }
+
+      .battle-side.battle-right .battle-info {
+        align-items: flex-end;
+      }
+
+      .battle-name {
+        font-size: 15px;
+        font-weight: bold;
+        color: #0d2b4e;
+        text-shadow: 0 1px 2px rgba(255,255,255,0.5);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 125px;
+      }
+
+      .battle-count.odometer {
+        font-size: 22px;
+        font-weight: bold;
+        color: #ffffff;
+        text-shadow: 0 1px 2px rgba(255,255,255,0.5);
+        white-space: nowrap;
+        line-height: 1.2;
+      }
+
+      .battle-gap-wrap {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        padding: 0 8px;
+      }
+
+      .battle-gap-badge {
+        background: #ffffff;
+        color: #5a189a;
+        font-weight: bold;
+        font-size: 10px;
+        letter-spacing: 0.5px;
+        padding: 3px 10px;
+        border-radius: 20px;
+        white-space: nowrap;
+      }
+
+      .battle-gap-value.odometer {
+        font-size: 18px;
+        font-weight: bold;
+        color: #ffffff;
+        text-shadow: 0 1px 2px rgba(255,255,255,0.5);
+        white-space: nowrap;
+      }
+
+      /* Centered overlay stage — fixed to the viewport so it displays dead
+         center regardless of where the compact battle-bar itself sits. */
+      /* Dims the leaderboard behind the reveal sequence — fades in as
+         "Up Next" starts, stays through the VS card, fades back out right
+         as the card disappears (just before the actual switch). */
+      .reveal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: #000000;
+        opacity: 0;
+        transition: opacity 0.5s ease;
+        z-index: 9998;
+        pointer-events: none;
+      }
+
+      .reveal-backdrop.visible {
+        opacity: 0.65;
+      }
+
+      .center-stage {
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        z-index: 9999;
+        text-align: center;
+        pointer-events: none;
+      }
+
+      .up-next-center {
+        font-family: Arimo, Roboto, sans-serif;
+        font-size: 26px;
+        font-weight: 900;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        color: #ffffff;
+        background: rgba(0, 0, 0, 0.6);
+        padding: 12px 32px;
+        border-radius: 999px;
+        opacity: 0;
+        transform: scale(0.85);
+        transition: opacity 0.35s ease, transform 0.35s ease;
+      }
+
+      .up-next-center.visible {
+        opacity: 1;
+        transform: scale(1);
+      }
+
+      .vs-reveal-card {
+        display: flex;
+        align-items: center;
+        gap: 28px;
+        background: linear-gradient(90deg, #8fd3f4, #eaf6ff, #8fd3f4);
+        background-size: 200% auto;
+        padding: 26px 46px;
+        border-radius: 22px;
+        opacity: 0;
+        transform: scale(0.7);
+        transition: opacity 0.4s ease, transform 0.4s ease;
+      }
+
+      .vs-reveal-card.visible {
+        opacity: 1;
+        transform: scale(1);
+        animation: barGradientShift 4s linear infinite, vsGlowPulse 1.1s ease-in-out infinite;
+      }
+
+      @keyframes barGradientShift {
+        0%   { background-position: 0% center; }
+        100% { background-position: 200% center; }
+      }
+
+      @keyframes vsGlowPulse {
+        0%, 100% { box-shadow: 0 0 0 4px rgba(181, 91, 255, 0.25); }
+        50%      { box-shadow: 0 0 0 9px rgba(145, 27, 255, 0.65); }
+      }
+
+      .vs-avatar-big {
+        flex-shrink: 0;
+        width: 112px;
+        height: 112px;
+        border-radius: 50%;
+        box-shadow: 0 3px 9px rgba(0, 0, 0, 0.45);
+        object-fit: cover;
+        border: 3px solid #ffffff;
+      }
+
+      .vs-text-block {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .vs-name-big {
+        font-family: Arimo, Roboto, sans-serif;
+        font-size: 28px;
+        font-weight: 900;
+        color: #0d2b4e;
+        text-shadow: 0 1px 2px rgba(255,255,255,0.5);
+        white-space: nowrap;
+        max-width: 320px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .vs-badge {
+        font-family: Arimo, Roboto, sans-serif;
+        font-size: 15px;
+        font-weight: 900;
+        letter-spacing: 1px;
+        color: #ffffff;
+        background: #020202;
+        padding: 4px 20px;
+        border-radius: 6px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="channels"></div>
+
+    <div id="reveal-backdrop" class="reveal-backdrop"></div>
+    <div class="center-stage">
+      <div id="up-next-center" class="up-next-center">Up Next</div>
+      <div id="vs-reveal-card" class="vs-reveal-card">
+        <img id="vs-avatar-1" class="vs-avatar-big" src="" />
+        <div class="vs-text-block">
+          <div id="vs-name-1" class="vs-name-big"></div>
+          <div class="vs-badge">VS</div>
+          <div id="vs-name-2" class="vs-name-big"></div>
+        </div>
+        <img id="vs-avatar-2" class="vs-avatar-big" src="" />
+      </div>
+    </div>
+
+    <script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
+
+    <script type="text/javascript">
+      var gapodo = 0;
+      var Hour = new Date().getDay();
+      var top50List = [];
+      var isSwitching = false;
+
+      const API_URL = '/top50_youtube_hexzd/live?akey=fysc-local-key&skey=fysc-local-secret';
+
+      // The only trigger for a switch is the gap hitting 0 (X actually
+      // caught up to / passed Y) — see editChannel below. Reveal sequence:
+      // centered "Up Next" text, then it morphs into the big VS card, then
+      // the compact bar switches to the new pair.
+      const UP_NEXT_PHASE_MS = 1200;
+      const VS_CARD_PHASE_MS = 2500;
+
+      function random(from, to) {
+        return Math.floor(Math.random() * (to - from)) + from;
+      }
+
+      // Avatar fallback chain, same as the leaderboard pages (fysc3.html etc.).
+      // The stored yt3.ggpht.com URLs get rate-limited (429) or go dead once a
+      // channel changes its picture, and a browser never retries a failed <img>
+      // on its own. banner.yt looks the avatar up by channel ID,
+      // so it's always the current picture; after that, show a default
+      // avatar and retry the original once in the background.
+      //
+      // The default is an inline SVG so it can never fail to load. It used to
+      // be hotlinked from vecteezy, which Chrome/OBS block outright
+      // (ERR_BLOCKED_BY_ORB) — so the last step of the chain was itself a
+      // broken image.
+      const DEFAULT_AVATAR = 'data:image/svg+xml,' + encodeURIComponent(
+        "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'>" +
+        "<rect width='64' height='64' fill='#9aa0a6'/>" +
+        "<circle cx='32' cy='25' r='12' fill='#e8eaed'/>" +
+        "<path d='M10 60c2-13 11-20 22-20s20 7 22 20z' fill='#e8eaed'/></svg>"
+      );
+      function handleAvatarError(img) {
+        const stage = parseInt(img.dataset.fallback || '0', 10);
+        img.dataset.fallback = stage + 1;
+        if (stage === 0) {
+          img.src = 'https://www.banner.yt/' + img.dataset.cid + '/avatar';
+        } else if (stage === 1) {
+          // Show the default now rather than a broken icon while waiting, and
+          // retry the original off-screen — only swap it in if it loads, and
+          // only if this <img> hasn't been reused for another channel since.
+          const orig = img.dataset.orig;
+          img.src = DEFAULT_AVATAR;
+          setTimeout(() => {
+            const retry = new Image();
+            retry.onload = () => { if (img.dataset.orig === orig) img.src = orig; };
+            retry.src = orig;
+          }, 5000);
+        } else {
+          img.onerror = null;
+          img.src = DEFAULT_AVATAR;
+        }
+      }
+
+      // For the VS card's <img>s, which are reused for every new pair: resets
+      // the fallback state (and re-arms onerror, which the last fallback step
+      // clears) before pointing it at the new channel.
+      function setAvatar(img, cid, src) {
+        img.dataset.cid = cid;
+        img.dataset.orig = src;
+        delete img.dataset.fallback;
+        img.onerror = function () { handleAvatarError(img); };
+        img.src = src;
+      }
+      function editChannel(cid, count) {
+        var ind = top50List.findIndex(chan => chan.cid == cid);
+        if (ind != -1 && gapodo != 0) {
+          top50List[ind].odo.update(count);
+          top50List[ind].lastSubs = count;
+          top50List[ind].lastSeenAt = Date.now();
+          top50List[ind].nextUpdate = (Date.now() + (1000 * (2 + ind)));
+        }
+
+        if (top50List[ind - 1]) {
+          const left = top50List[ind - 1];   // originally the higher-ranked / higher-count side
+          const right = top50List[ind];      // originally the lower-ranked / lower-count side
+          const gap = Math.abs(left.lastSubs - right.lastSubs);
+          document.getElementById("odo-gap").innerHTML = gap.toLocaleString();
+
+          // The battle resolves once the right side has caught up to OR
+          // passed the left side. Checking gap === 0 alone missed this:
+          // counts jump in discrete steps between polls, so it's entirely
+          // possible for right to go from trailing by a few straight to
+          // leading by a few without ever landing on an exact tie at a
+          // poll moment — that exact-zero instant just gets skipped over,
+          // leaving an already-resolved pair stuck on screen.
+          if (right.lastSubs >= left.lastSubs && !isSwitching) {
+            isSwitching = true;
+            pickNextPair(function (pair) {
+              if (!pair) { isSwitching = false; return; }
+              runRevealSequence(pair, UP_NEXT_PHASE_MS, VS_CARD_PHASE_MS, function () {
+                performSwitch(pair);
+              });
+            });
+          }
+        }
+      }
+
+      // If neither poll interval nor the API's own response has actually
+      // touched the currently-displayed pair in this long, treat it as
+      // dead and move on — this covers cases like a deep-ranked channel
+      // (e.g. #432) not being included in every poll's response from a
+      // database this size, which would otherwise leave the pair frozen
+      // on screen forever with no other signal that anything's wrong.
+      const STALE_THRESHOLD_MS = 15000;
+
+      function checkForStalePair() {
+        if (isSwitching || top50List.length < 2) return;
+        const now = Date.now();
+        const stale = top50List.some(chan => (now - chan.lastSeenAt) > STALE_THRESHOLD_MS);
+        if (!stale) return;
+
+        isSwitching = true;
+        pickNextPair(function (pair) {
+          if (!pair) { isSwitching = false; return; }
+          runRevealSequence(pair, UP_NEXT_PHASE_MS, VS_CARD_PHASE_MS, function () {
+            performSwitch(pair);
+          });
+        });
+      }
+
+      function updatet() {
+        var currhour = new Date().getDay();
+        if (Hour != currhour) {
+          window.location.reload();
+        }
+
+        $.getJSON(API_URL, function (d) {
+          d.forEach((user) => {
+            editChannel(user.cid, user.subscriberCountRealEst);
+          });
+          checkForStalePair();
+        });
+      }
+
+      // Only battles are shown where the trailing channel (x) has a
+      // realistic shot at surpassing the one ahead of it (y) soon — a gap
+      // that's too wide isn't a real "about to surpass" moment, and a gap
+      // that's basically zero isn't much of a battle either.
+      const MIN_SUB_GAP = 50000;
+      const MAX_SUB_GAP = 100000;
+
+      // Fetches fresh data and picks a random adjacent-rank pair whose gap
+      // falls within [MIN_SUB_GAP, MAX_SUB_GAP]. Scans every adjacent pair
+      // in the current data first — whether a usable pair even exists
+      // depends entirely on the actual counts/ranks in the database right
+      // now — then picks randomly among whichever ones qualify, so it
+      // never misses a valid pair by chance the way blind random retries
+      // could, and returns a definitive null when nothing in range exists.
+      function pickNextPair(callback) {
+        $.getJSON(API_URL, function (d) {
+          d.sort((a, b) => Math.round(b.subscriberCountRealEst) - Math.round(a.subscriberCountRealEst));
+
+          const candidates = [];
+          // Scan every adjacent pair in the actual dataset, not just a
+          // fixed top-N slice — with thousands of channels and widely
+          // varied fake subscriber counts, a valid pair within the gap
+          // thresholds might not exist anywhere near the top of the list
+          // at all. Capping this to the top 49 meant pickNextPair could
+          // come back with zero candidates and never render anything —
+          // a blank page — once the database grew past a small handful of
+          // channels.
+          for (let i = 1; i < d.length; i++) {
+            const user = d[i];
+            const user1 = d[i - 1];
+            if (!user || !user1) continue;
+            const gap = Math.abs(user1.subscriberCountRealEst - user.subscriberCountRealEst);
+            if (gap >= MIN_SUB_GAP && gap <= MAX_SUB_GAP) {
+              candidates.push({ user, user1, rank1: i, rank2: i + 1 });
+            }
+          }
+
+          if (candidates.length === 0) {
+            console.warn('pickNextPair: no candidate pair found in', d.length, 'channels within gap range', MIN_SUB_GAP, '-', MAX_SUB_GAP);
+            callback(null);
+            return;
+          }
+
+          callback(candidates[random(0, candidates.length)]);
+        });
+      }
+
+      // Phase 1: centered "Up Next" text. Phase 2: it fades out and the big
+      // VS reveal card fades in (avatars + names + pulsing glow border),
+      // matching the reference. A black backdrop fades in behind both
+      // phases and fades back out right as the card disappears. onDone
+      // fires once everything has faded out, right before the actual
+      // switch.
+      function runRevealSequence(pair, upNextMs, cardMs, onDone) {
+        $('#reveal-backdrop').addClass('visible');
+        $('#up-next-center').addClass('visible');
+
+        setTimeout(function () {
+          $('#up-next-center').removeClass('visible');
+
+          setAvatar(document.getElementById('vs-avatar-1'), pair.user1.cid, pair.user1.cimage.replace('_normal', ''));
+          setAvatar(document.getElementById('vs-avatar-2'), pair.user.cid, pair.user.cimage.replace('_normal', ''));
+          $('#vs-name-1').text(pair.user1.cname.substring(0, 20));
+          $('#vs-name-2').text(pair.user.cname.substring(0, 20));
+          $('#vs-reveal-card').addClass('visible');
+
+          setTimeout(function () {
+            $('#vs-reveal-card').removeClass('visible');
+            $('#reveal-backdrop').removeClass('visible');
+            onDone();
+          }, cardMs);
+        }, upNextMs);
+      }
+
+      function hideRevealSequence() {
+        $('#up-next-center').removeClass('visible');
+        $('#vs-reveal-card').removeClass('visible');
+        $('#reveal-backdrop').removeClass('visible');
+      }
+
+      // Caches the last-rendered pair so a page refresh can paint something
+      // instantly instead of sitting blank while the (potentially slow,
+      // for a database this size) fetch is still in flight. Wrapped in
+      // try/catch since localStorage can be unavailable in some browser
+      // source / sandboxed contexts — caching is a nice-to-have, never
+      // something that should be able to break the page if it fails.
+      const CACHE_KEY = 'battle2_last_pair_v1';
+
+      function cachePair(pair) {
+        try {
+          localStorage.setItem(CACHE_KEY, JSON.stringify({
+            user1: pair.user1, user: pair.user, rank1: pair.rank1, rank2: pair.rank2
+          }));
+        } catch (e) { /* no-op — caching is best-effort */ }
+      }
+
+      function loadCachedPair() {
+        try {
+          const raw = localStorage.getItem(CACHE_KEY);
+          return raw ? JSON.parse(raw) : null;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function renderBattle(pair) {
+        const user1 = pair.user1;
+        const user = pair.user;
+        const rank1 = pair.rank1;
+        const rank2 = pair.rank2;
+
+        $("#channels").empty();
+        top50List = [];
+
+        const block = $(`
+          <div class="battle-bar">
+            <div class="battle-side battle-left">
+              <div class="battle-rank-badge">#${rank1}</div>
+              <img class="battle-avatar" src="${user1.cimage.replace('_normal', '')}" data-cid="${user1.cid}" data-orig="${user1.cimage.replace('_normal', '')}" onerror="handleAvatarError(this)" />
+              <div class="battle-info">
+                <div class="battle-name">${user1.cname.substring(0, 24)}</div>
+                <div class="odometer odometer-theme-minimal battle-count" id="odo-${user1.cid}">0</div>
+              </div>
+            </div>
+            <div class="battle-gap-wrap">
+              <div class="battle-gap-badge">SUB GAP</div>
+              <div class="odometer odometer-theme-minimal battle-gap-value" id="odo-gap">0</div>
+            </div>
+            <div class="battle-side battle-right">
+              <div class="battle-rank-badge">#${rank2}</div>
+              <img class="battle-avatar" src="${user.cimage.replace('_normal', '')}" data-cid="${user.cid}" data-orig="${user.cimage.replace('_normal', '')}" onerror="handleAvatarError(this)" />
+              <div class="battle-info">
+                <div class="battle-name">${user.cname.substring(0, 24)}</div>
+                <div class="odometer odometer-theme-minimal battle-count" id="odo-${user.cid}">0</div>
+              </div>
+            </div>
+          </div>
+        `);
+
+        $("#channels").append(block);
+
+        const el1 = document.getElementById('odo-' + user1.cid);
+        const el2 = document.getElementById('odo-' + user.cid);
+        const elGap = document.getElementById('odo-gap');
+
+        top50List.push({
+          cid: user1.cid,
+          nextUpdate: Date.now() + 1000,
+          lastSubs: user1.subscriberCountRealEst,
+          lastSeenAt: Date.now(),
+          odo: new Odometer({ el: el1, value: user1.subscriberCountRealEst })
+        });
+
+        top50List.push({
+          cid: user.cid,
+          nextUpdate: Date.now() + 1000,
+          lastSubs: user.subscriberCountRealEst,
+          lastSeenAt: Date.now(),
+          odo: new Odometer({ el: el2, value: user.subscriberCountRealEst })
+        });
+
+        gapodo = new Odometer({
+          el: elGap,
+          value: Math.abs(user1.subscriberCountRealEst - user.subscriberCountRealEst)
+        });
+
+        cachePair(pair);
+      }
+
+      function performSwitch(pair) {
+        hideRevealSequence();
+        renderBattle(pair);
+        isSwitching = false;
+      }
+
+      window.onload = () => {
+        // Instant paint from the last-known pair (if any) while the real
+        // fetch is still in flight — with a database this size, that fetch
+        // can take a moment, and this avoids a blank page for the
+        // duration. This part stays reveal-free and instant on purpose —
+        // adding the reveal sequence here would defeat the point of a fast
+        // paint. The fresh pair below gets the full Up Next → VS card
+        // reveal once live data actually arrives, then replaces the cached
+        // guess.
+        const cached = loadCachedPair();
+        if (cached) {
+          renderBattle(cached);
+        }
+
+        pickNextPair(function (pair) {
+          if (!pair) return;
+          runRevealSequence(pair, UP_NEXT_PHASE_MS, VS_CARD_PHASE_MS, function () {
+            performSwitch(pair);
+          });
+        });
+        setInterval(updatet, 4000); //update odometers
+      };
+    </script>
+  </body>
+</html>

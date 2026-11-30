@@ -2,22 +2,46 @@
 node_modules/
 node_modules.zip
 
-# your own data -- the server creates these on first run
+# your own data, passwords and keys -- the server creates these on first start
 fakecounts_data.json
 Keys.json
 ytkeys.json
 verifyKeys.json
-adminConfig.json
+admin_panel_secret.json
+commandKey.json
+tokenSecret.json
+proxySecret.txt
+dryRunSecret.json
+alertConfig.json
+channelAuth.json
+approvedAdminChannels.json
 commands.json
 commands.json.tmp
+command_usage.json
+command_leaderboard.json
+admin_actions.json
+grindBudget.json
+grindCooldowns.json
+merge_history.json
+perfConfig.json
+nameFilter.json
+crash_state.json
+crash.log
+channelJoinLog.json
+botState.json
+bot_session.json
+userChannels.json
 data.json
 data_promotions.json
 data_tiktok.json
 history_data.json
 roblox-items-data.json
 userids.json
-userChannels.json
 ds.json
+*.bak
+*.json.bak*
+backups/
+snapshots/
 
 # editor / OS junk and logs
 .vs/

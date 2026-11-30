@@ -4,50 +4,78 @@ FYSC - NIGHTBOT COMMANDS
 Replace YOUR-SERVER with the public address of your FYSC server
 (for example https://fysc.yourdomain.com). Nightbot can't reach localhost.
 
-How much each command can give, its reply, and whether it's on are all set in
-commands.html (http://localhost:3333/commands.html), not in Nightbot.
-So the URLs end with a slash, with no number:
+Replace YOUR-COMMAND-KEY with the key in commandKey.json (made on the first
+start). Every command that changes something needs it.
 
-    /post/$(userid)/video/          <- new
-    /post/$(userid)/video/180000    <- old, still works, but the number is ignored
+How much each command can give, its reply, its cooldown and whether it's on
+are all set in commands.html (http://localhost:3333/commands.html), not in
+Nightbot. So the URLs end with a slash, with no number:
+
+    /post/$(userid)/video/?key=...          <- new
+    /post/$(userid)/video/180000?key=...    <- old, still works, but the number is ignored
 
 commands.html also has a Copy button next to every command that gives you the
-exact line to paste into Nightbot with your server address filled in.
+exact line to paste into Nightbot with your server address and key filled in.
 
 
-DEFAULT COMMANDS  (max gain in brackets = the default in commands.html)
+DEFAULT COMMANDS  ([...] = the defaults in commands.html: chat max, website range, cooldown)
 ----------------
 
-!video      $(user) $(urlfetch YOUR-SERVER/post/$(userid)/video/)              [180,000]
-!short      $(user) $(urlfetch YOUR-SERVER/post/$(userid)/short/)              [200,000]
-!viral      $(user) $(urlfetch YOUR-SERVER/post/$(userid)/viral video/)        [200,000]
-!trending   $(user) $(urlfetch YOUR-SERVER/post/$(userid)/trending video/)     [190,000]
-!news       $(user) $(urlfetch YOUR-SERVER/post/$(userid)/news video/)         [200,000]
-!sponsor    $(user) $(urlfetch YOUR-SERVER/post/$(userid)/sponsor video/)      [190,000]
-!song       $(user) $(urlfetch YOUR-SERVER/post/$(userid)/banger song/)        [197,000]
-!meme       $(user) $(urlfetch YOUR-SERVER/post/$(userid)/meme/)               [210,000]
-!post       $(user) $(urlfetch YOUR-SERVER/post/$(userid)/community post/)     [120,000]
-!album      $(user) $(urlfetch YOUR-SERVER/post/$(userid)/album/)              [115,000]
-!podcast    $(user) $(urlfetch YOUR-SERVER/post/$(userid)/podcast/)            [67,890]
-!flex       $(user) $(urlfetch YOUR-SERVER/post/$(userid)/flex/)               [45,678]
-!collab     $(user) $(urlfetch YOUR-SERVER/post/$(userid)/collab/)             [98,765]
-!ad         $(user) $(urlfetch YOUR-SERVER/post/$(userid)/ad/)                 [34,567]
-!live       $(user) $(urlfetch YOUR-SERVER/post/$(userid)/live/)               [100,500]
-!commentary $(user) $(urlfetch YOUR-SERVER/post/$(userid)/news/)               [140,500]
-!trend      $(user) $(urlfetch YOUR-SERVER/post/$(userid)/trending/)           [160,500]
-!christmas  $(user) $(urlfetch YOUR-SERVER/post/$(userid)/christmas/)          [120,500]
-!santa      $(user) $(urlfetch YOUR-SERVER/post/$(userid)/santa/)              [220,500]
+!boost                $(user) $(urlfetch YOUR-SERVER/post/$(userid)/boost/?key=YOUR-COMMAND-KEY)   [175,000, website 70,000-700,000, cooldown 150s]
+!highlightvideo       $(user) $(urlfetch YOUR-SERVER/post/$(userid)/highlight video/?key=YOUR-COMMAND-KEY)   [105,000]
+!meme                 $(user) $(urlfetch YOUR-SERVER/post/$(userid)/meme/?key=YOUR-COMMAND-KEY)   [7,000]
+!moaisigmavideo       $(user) $(urlfetch YOUR-SERVER/post/$(userid)/moai sigma video/?key=YOUR-COMMAND-KEY)   [280,000]
+!newsvideo            $(user) $(urlfetch YOUR-SERVER/post/$(userid)/news video/?key=YOUR-COMMAND-KEY)   [84,000]
+!musicvideo           $(user) $(urlfetch YOUR-SERVER/post/$(userid)/music video/?key=YOUR-COMMAND-KEY)   [364,000]
+!gamingvideo          $(user) $(urlfetch YOUR-SERVER/post/$(userid)/gaming video/?key=YOUR-COMMAND-KEY)   [64,400]
+!insanephonksong      $(user) $(urlfetch YOUR-SERVER/post/$(userid)/insane phonk song/?key=YOUR-COMMAND-KEY)   [175,000]
+!podcast              $(user) $(urlfetch YOUR-SERVER/post/$(userid)/podcast/?key=YOUR-COMMAND-KEY)   [47,523]
+!communitypost        $(user) $(urlfetch YOUR-SERVER/post/$(userid)/community post/?key=YOUR-COMMAND-KEY)   [84,000]
+!premierevideo        $(user) $(urlfetch YOUR-SERVER/post/$(userid)/premiere video/?key=YOUR-COMMAND-KEY)   [49,000]
+!qnavideo             $(user) $(urlfetch YOUR-SERVER/post/$(userid)/qna video/?key=YOUR-COMMAND-KEY)   [66,500]
+!reviewvideo          $(user) $(urlfetch YOUR-SERVER/post/$(userid)/review video/?key=YOUR-COMMAND-KEY)   [35,000]
+!short                $(user) $(urlfetch YOUR-SERVER/post/$(userid)/short/?key=YOUR-COMMAND-KEY)   [105,000]
+!bangersong           $(user) $(urlfetch YOUR-SERVER/post/$(userid)/banger song/?key=YOUR-COMMAND-KEY)   [137,900]
+!sponsorvideo         $(user) $(urlfetch YOUR-SERVER/post/$(userid)/sponsor video/?key=YOUR-COMMAND-KEY)   [7,000]
+!vlog                 $(user) $(urlfetch YOUR-SERVER/post/$(userid)/vlog/?key=YOUR-COMMAND-KEY)   [69,136]
+!trendingvideo        $(user) $(urlfetch YOUR-SERVER/post/$(userid)/trending video/?key=YOUR-COMMAND-KEY)   [133,000]
+!trickortreat         $(user) $(urlfetch YOUR-SERVER/post/$(userid)/trickortreat/?key=YOUR-COMMAND-KEY)   [17,500]
+!jackolantern         $(user) $(urlfetch YOUR-SERVER/post/$(userid)/jackolantern/?key=YOUR-COMMAND-KEY)   [14,000]
+!halloween            $(user) $(urlfetch YOUR-SERVER/post/$(userid)/halloween/?key=YOUR-COMMAND-KEY)   [112,350]
+!live                 $(user) $(urlfetch YOUR-SERVER/post/$(userid)/live/?key=YOUR-COMMAND-KEY)   [70,350]
+!ad                   $(user) $(urlfetch YOUR-SERVER/post/$(userid)/ad/?key=YOUR-COMMAND-KEY)   [24,197]
+!album                $(user) $(urlfetch YOUR-SERVER/post/$(userid)/album/?key=YOUR-COMMAND-KEY)   [59,500]
+!broadcast            $(user) $(urlfetch YOUR-SERVER/post/$(userid)/broadcast/?key=YOUR-COMMAND-KEY)   [63,000]
+!behindthescenes      $(user) $(urlfetch YOUR-SERVER/post/$(userid)/behind the scenes/?key=YOUR-COMMAND-KEY)   [42,000]
+!challengevideo       $(user) $(urlfetch YOUR-SERVER/post/$(userid)/challenge video/?key=YOUR-COMMAND-KEY)   [56,000]
+!collab               $(user) $(urlfetch YOUR-SERVER/post/$(userid)/collab/?key=YOUR-COMMAND-KEY)   [64,750]
+!clip                 $(user) $(urlfetch YOUR-SERVER/post/$(userid)/clip/?key=YOUR-COMMAND-KEY)   [62,300]
+!compilationvideo     $(user) $(urlfetch YOUR-SERVER/post/$(userid)/compilation video/?key=YOUR-COMMAND-KEY)   [70,000]
+!cookingvideo         $(user) $(urlfetch YOUR-SERVER/post/$(userid)/cooking video/?key=YOUR-COMMAND-KEY)   [35,000]
+!disstrackmusicvideo  $(user) $(urlfetch YOUR-SERVER/post/$(userid)/disstrack music video/?key=YOUR-COMMAND-KEY)   [175,000]
+!documentaryvideo     $(user) $(urlfetch YOUR-SERVER/post/$(userid)/documentary video/?key=YOUR-COMMAND-KEY)   [21,000]
+!flex                 $(user) $(urlfetch YOUR-SERVER/post/$(userid)/flex/?key=YOUR-COMMAND-KEY)   [8,400]
+!video                $(user) $(urlfetch YOUR-SERVER/post/$(userid)/video/?key=YOUR-COMMAND-KEY)   [42,000]
+!viral                $(user) $(urlfetch YOUR-SERVER/post/$(userid)/viral/?key=YOUR-COMMAND-KEY)   [70,000]
+!news                 $(user) $(urlfetch YOUR-SERVER/post/$(userid)/news/?key=YOUR-COMMAND-KEY)   [98,350]
+!trending             $(user) $(urlfetch YOUR-SERVER/post/$(userid)/trending/?key=YOUR-COMMAND-KEY)   [112,350]
+!christmas            $(user) $(urlfetch YOUR-SERVER/post/$(userid)/christmas/?key=YOUR-COMMAND-KEY)   [84,350]
+!santa                $(user) $(urlfetch YOUR-SERVER/post/$(userid)/santa/?key=YOUR-COMMAND-KEY)   [154,350]
+!pumpkin              $(user) $(urlfetch YOUR-SERVER/post/$(userid)/pumpkin/?key=YOUR-COMMAND-KEY)   [308,700]
+!costume              $(user) $(urlfetch YOUR-SERVER/post/$(userid)/costume/?key=YOUR-COMMAND-KEY)   [29,400]
+!candy                $(user) $(urlfetch YOUR-SERVER/post/$(userid)/candy/?key=YOUR-COMMAND-KEY)   [28,000]
 
 Commands that don't give subs:
 
-!add        $(user) $(urlfetch YOUR-SERVER/postNewChannel/$(userid))
-!rename     $(user) $(urlfetch YOUR-SERVER/rename/$(userid)?to=$(querystring))
+!add        $(user) $(urlfetch YOUR-SERVER/postNewChannel/$(userid)?key=YOUR-COMMAND-KEY)
+!rename     $(user) $(urlfetch YOUR-SERVER/rename/$(userid)?to=$(querystring)&key=YOUR-COMMAND-KEY)
+!flag       $(user) $(urlfetch YOUR-SERVER/flag/$(userid)?to=$(querystring)&key=YOUR-COMMAND-KEY)     (e.g. !flag ph, !flag off)
+!switch     $(user) $(urlfetch YOUR-SERVER/switch/$(userid)?key=YOUR-COMMAND-KEY)     (chat <-> website grinding)
 !battle     $(urlfetch YOUR-SERVER/battle/$(userid)/$(querystring))
 !subcount   $(user) your subcount: $(eval const api = $(urlfetch json YOUR-SERVER/api/public/fakecounts/$(userid)); api.DataContents[5].value.followerCount.toLocaleString()||'none.')
 !growth     $(user) your growth: $(eval const api = $(urlfetch json YOUR-SERVER/api/public/fakecounts/$(userid)); api.DataContents[5].value.subGainMax.toLocaleString()||'none.')
 !seconds    $(user) Your Seconds growth: $(eval const api = $(urlfetch json YOUR-SERVER/api/public/fakecounts/$(userid)); (api.DataContents[5].value.subGainMax/8640).toLocaleString()||'none.')
 !refresh    $(urlfetch YOUR-SERVER/refresh)          (set it to "Moderator" user level)
-!fyscurl    $(user) here's your FYSC counters URL: https://livecounts.lol/fysc/$(userid)
 
 
 CUSTOM COMMAND  (example)
@@ -59,7 +87,7 @@ CUSTOM COMMAND  (example)
 
 2. In Nightbot, add the command !stream with this message:
 
-!stream     $(user) $(urlfetch YOUR-SERVER/post/$(userid)/stream/)
+!stream     $(user) $(urlfetch YOUR-SERVER/post/$(userid)/stream/?key=YOUR-COMMAND-KEY)
 
    {type} in a reply is replaced with the type, {gain} with how many subs that use gave.
    A type can have spaces (like "banger song"); Nightbot sends them fine.

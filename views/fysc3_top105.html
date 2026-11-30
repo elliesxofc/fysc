@@ -1,0 +1,2612 @@
+﻿<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <title>FYSC Top 105</title>
+  <link rel="icon" type="image/png" href="https://www.banner.yt/UC6SnTw5Tr3b6IoJhwNsQdvg/avatar" />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&family=Montserrat:ital,wght@1,800&family=Outfit:wght@700&display=swap" rel="stylesheet">
+  <!-- Served by the FYSC server (see scene_main.html for why). -->
+  <script src="/vendor/odo.js"></script>
+  <link rel="stylesheet" href="/themes/colored_2.css">
+  <script src="/vendor/jquery-3.5.1.min.js"></script>
+
+  <style>
+    /* MDM-style top 105 board for one 1920x1080 OBS browser source. Six
+       columns of 21 slim cards; the middle of columns 2-4 (rows 6-10) is the
+       sub gap battle, and column 5's rows 6-11 are the next two battles
+       (one row taller, so the grid holds exactly 105). Ranks 1-21 run down
+       column 1, 22-26 and 27-37 down column 2 around the battle, and so on
+       (see cellFor). Any other window size scales the whole frame to fit
+       (see fitFrame). */
+    /* scene_main.html's dark mode (D key) with its MDM card layout (L key)
+       -- the same palette as fysc_mdm.html's dark mode. */
+    /* colored_2.css (loaded before this) sets 1s on body. Shorter rolls
+       mean fewer counters rolling at once -- each roll is the board's
+       biggest main-thread cost. Also sets ODOMETER_ANIM_MS. */
+    body {
+      --odoSpeed: 0.6s;
+    }
+    :root {
+      --page-bg: #000000;
+      --frame-bg: #0b0b0d;
+      --frame-glow: #19191d;
+      --muted: #9a9aa2;
+      --card-bg: #17171a;
+      --card-name: #d0d0d4;
+      --card-count: #ffffff;
+      --card-up: #4ff09a;
+      --card-down: #ff8a8a;
+      --rank-color: #eaeaea;
+      --avatar-bg: #26262b;
+      --deep-bg: #1e1e22;
+      --battle-bg: #111114;
+      --battle-border: #2a2a30;
+      --pill-bg: #2e2e36;
+      --pill-text: #e0e0e6;
+      --eta-bg: #1c1c21;
+      --vs-from: #111114;
+      --vs-to: #2a2a31;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--page-bg);
+      overflow: hidden;
+      font-family: 'Roboto', sans-serif;
+      color: #fff;
+    }
+    .frame {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 1920px;
+      height: 1080px;
+      transform-origin: top left;
+      overflow: clip;
+    }
+    .board {
+      position: absolute;
+      inset: 12px;
+      box-sizing: border-box;
+      padding: 14px;
+      border-radius: 18px;
+      background: radial-gradient(ellipse at top left, var(--frame-glow) 0%, var(--frame-bg) 55%);
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      grid-template-rows: repeat(21, minmax(0, 1fr));
+      gap: 4px 6px;
+    }
+
+    /* ---------- channel cards ---------- */
+    .card {
+      position: relative;
+      display: flex;
+      align-items: stretch;
+      min-width: 0;
+      overflow: hidden;
+      contain: content;
+      background: var(--card-bg);
+      animation: card-in 0.5s ease both;
+    }
+    @keyframes card-in {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+    /* Cards built behind the loading screen stay hidden until revealCards
+       flickers them in one by one. */
+    .card.is-pending {
+      opacity: 0;
+      animation: none;
+    }
+
+    /* ---------- a channel entering / leaving the top 105 ---------- */
+    /* Entry: slides in with a bounce, a gold frame pulses and a shine
+       sweeps across twice, with a NEW tag that clears after NEW_ENTRY_MS. */
+    .card.is-waiting {
+      opacity: 0;
+      animation: none;
+    }
+    .card.is-new {
+      animation: card-enter 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    }
+    @keyframes card-enter {
+      0%   { opacity: 0; transform: translateX(60px) scale(0.9); }
+      50%  { opacity: 1; }
+      100% { opacity: 1; transform: none; }
+    }
+    .new-fx {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      pointer-events: none;
+      background: linear-gradient(105deg, transparent 35%, rgba(255, 236, 170, 0.45) 50%, transparent 65%) no-repeat;
+      background-size: 250% 100%;
+      background-position: 150% 0;
+      animation: new-shine 1.1s 0.5s ease-in-out 2, new-frame 1.2s ease-in-out infinite;
+      transition: opacity 0.6s ease;
+    }
+    @keyframes new-shine {
+      from { background-position: 150% 0; }
+      to   { background-position: -50% 0; }
+    }
+    @keyframes new-frame {
+      0%, 100% { box-shadow: inset 0 0 0 2px rgba(255, 211, 77, 0.95), inset 0 0 14px rgba(255, 211, 77, 0.45); }
+      50%      { box-shadow: inset 0 0 0 2px rgba(255, 211, 77, 0.4),  inset 0 0 6px rgba(255, 211, 77, 0.1); }
+    }
+    .new-tag {
+      position: absolute;
+      top: 2px;
+      right: 6px;
+      z-index: 4;
+      padding: 1px 6px;
+      border-radius: 3px;
+      background: #ffd34d;
+      color: #1a1400;
+      font-size: 11px;
+      font-weight: 900;
+      line-height: 14px;
+      letter-spacing: 0.08em;
+      pointer-events: none;
+      animation: new-tag-in 0.45s 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+      transition: opacity 0.6s ease;
+    }
+    @keyframes new-tag-in {
+      from { opacity: 0; transform: scale(0.3); }
+      to   { opacity: 1; transform: scale(1); }
+    }
+    .new-fx.is-fading, .new-tag.is-fading {
+      opacity: 0;
+    }
+    /* The NEW badge's pop-in uses fill-mode: both, and animation
+       declarations outrank normal rules, so the class above cannot fade it
+       on its own. Dropping the animation lets the opacity transition run. */
+    .new-tag.is-fading {
+      animation: none;
+    }
+    /* Overtake (see swapIfPassed): the climbing card passes over the one
+       it overtakes. */
+    .card.is-climbing {
+      z-index: 2;
+    }
+    /* Exit: the dropped card fades out greyed in its old slot, on top of
+       whatever moves in there. */
+    .card.is-leaving {
+      z-index: 1;
+      pointer-events: none;
+      animation: card-leave 0.6s ease forwards;
+    }
+    @keyframes card-leave {
+      to { opacity: 0; transform: translateX(-40px) scale(0.9); filter: grayscale(1); }
+    }
+    /* The growth effects (bars, fires) fill this box edge to edge; overflow
+       clips them to it. */
+    .rank-box {
+      position: relative;
+      flex: 0 0 34px;
+      align-self: center;
+      height: calc(100% - 4px);
+      margin-left: 2px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      border-radius: 4px;
+    }
+    .rank-text {
+      position: relative;
+      z-index: 2;
+      margin: 0;
+      font-size: 18px;
+      font-weight: 500;
+      color: var(--rank-color);
+    }
+    .avatar {
+      flex: 0 0 auto;
+      align-self: center;
+      width: 41px;
+      height: 41px;
+      margin: 0 7px 0 3px;
+      object-fit: cover;
+      border-radius: 5px;
+      background: var(--avatar-bg);
+    }
+    .info {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+    }
+    /* Name on the top line, count on the bottom one, without the two
+       overlapping. */
+    .name {
+      position: absolute;
+      top: 1px;
+      left: 0;
+      right: 6px;
+      font-size: 16px;
+      font-weight: 400;
+      line-height: 18px;
+      white-space: nowrap;
+      overflow: hidden;
+      color: var(--card-name);
+    }
+    .count {
+      position: absolute;
+      right: 8px;
+      bottom: 1px;
+      line-height: 1;
+    }
+    #frame .odometer {
+      --color: var(--card-count);
+      --upColor: var(--card-up);
+      --downColor: var(--card-down);
+      font-family: 'Roboto', sans-serif;
+      font-weight: 700;
+      line-height: 1;
+      white-space: nowrap;
+      color: var(--color);
+    }
+    #frame .card .odometer {
+      font-size: 23px;
+    }
+    /* Same as scene_main: no per-digit compositor layers, and the
+       green/red flash is stepped from JS (startCounterFlash). */
+    #frame .odometer .odometer-digit .odometer-value {
+      -webkit-transform: none;
+      transform: none;
+    }
+    #frame .odometer .odometer-ribbon-inner {
+      animation: none;
+    }
+    /* NumberFlow mode (see Counter): NumberFlow pads itself top and bottom
+       for its edge fade, which made each counter taller than odo.js's.
+       Pulling it back in keeps the same footprint; the fade still draws
+       into the space around it. */
+    #frame .odometer > number-flow {
+      margin: -0.156em 0;
+    }
+    /* O key counter switch (see switchCounterMode): the board blurs out,
+       the counters are rebuilt in the other mode, then it blurs back in. */
+    .board {
+      transition: opacity 0.4s ease, filter 0.4s ease;
+    }
+    #frame.counter-swapping .board {
+      opacity: 0;
+      filter: blur(8px);
+    }
+    .gain-bar {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      transition: background-color var(--bar-step) ease-in-out;
+    }
+    .gain-bar-track {
+      position: absolute;
+      left: 6%;
+      right: 6%;
+      top: 74%;
+      height: 10%;
+      border-radius: 999px;
+      overflow: hidden;
+      transition: background-color var(--bar-step) ease-in-out;
+    }
+    .gain-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width var(--bar-step) ease-in-out, background-color var(--bar-step) ease-in-out;
+    }
+
+    /* ---------- sub gap battle ---------- */
+    /* contain: content (on .next too) keeps the per-second ETA ticks and
+       count rolls in here from re-laying-out or repainting the board. */
+    .battle {
+      grid-column: 2 / 5;
+      grid-row: 6 / 11;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+      contain: content;
+      box-sizing: border-box;
+      border: 2px solid var(--battle-border);
+      border-radius: 12px;
+      background: var(--battle-bg);
+    }
+    .battle-stats {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      height: 44px;
+      font-size: 24px;
+      font-weight: 400;
+      letter-spacing: 0.3px;
+      color: var(--muted);
+      border-bottom: 2px solid var(--battle-border);
+      background: rgba(0, 0, 0, 0.18);
+    }
+    .battle-stats b {
+      font-weight: 700;
+      color: #fff;
+    }
+    .battle-stats .sep {
+      color: var(--battle-border);
+    }
+    .battle-stats svg {
+      width: 22px;
+      height: 22px;
+      margin-right: 6px;
+      vertical-align: -3px;
+      fill: #fff;
+    }
+    .battle-body {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: stretch;
+      padding: 6px 22px 12px;
+      transition: opacity 0.35s ease;
+    }
+    .battle-body.is-swapping {
+      opacity: 0;
+    }
+    /* Each side's fire effect behind its half of the battle (see
+       updateBattleFires), fading out toward the middle. Inside .battle-body
+       so it swaps out with the pair. Screen blending drops the GIFs' dark
+       backgrounds so only the flames glow over the panel. */
+    .battle-body {
+      position: relative;
+    }
+    .b-side,
+    .b-mid {
+      position: relative;
+      z-index: 1;
+    }
+    .b-fire {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 50%;
+      object-fit: cover;
+      pointer-events: none;
+      mix-blend-mode: screen;
+      opacity: 0;
+      transition: opacity 0.5s ease;
+    }
+    .b-fire.is-on {
+      opacity: 0.6;
+    }
+    #b-fire-upper {
+      left: 0;
+      -webkit-mask-image: linear-gradient(to right, #000 35%, transparent 100%);
+              mask-image: linear-gradient(to right, #000 35%, transparent 100%);
+    }
+    #b-fire-lower {
+      right: 0;
+      -webkit-mask-image: linear-gradient(to left, #000 35%, transparent 100%);
+              mask-image: linear-gradient(to left, #000 35%, transparent 100%);
+    }
+    .b-side {
+      flex: 1 1 0;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+    }
+    .b-side.is-right {
+      align-items: flex-end;
+      text-align: right;
+    }
+    .b-top {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 4px;
+    }
+    .b-avatar {
+      width: 84px;
+      height: 84px;
+      box-sizing: border-box;
+      border: 2px solid rgba(255, 255, 255, 0.9);
+      border-radius: 50%;
+      object-fit: cover;
+      background: var(--deep-bg);
+    }
+    .b-rank {
+      font-size: 30px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .b-name {
+      max-width: 100%;
+      font-size: 26px;
+      font-weight: 600;
+      line-height: 1.1;
+      text-transform: uppercase;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .b-count {
+      line-height: 1;
+    }
+    #frame .b-count .odometer {
+      font-size: 46px;
+      font-weight: 700;
+    }
+    .b-mid {
+      flex: 0 0 300px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      padding-bottom: 2px;
+    }
+    .eta {
+      display: flex;
+      gap: 6px;
+    }
+    .eta-box {
+      width: 62px;
+      height: 64px;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px;
+      background: var(--eta-bg);
+    }
+    .eta-box b {
+      font-size: 32px;
+      font-weight: 700;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+    .eta-box small {
+      margin-top: 4px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+    .eta-note {
+      margin: 8px 0 12px;
+      font-size: 9px;
+      letter-spacing: 0.4px;
+      white-space: nowrap;
+      color: var(--muted);
+      opacity: 0.7;
+    }
+    .gap-pill {
+      padding: 3px 16px;
+      border-radius: 999px;
+      background: var(--pill-bg);
+      color: var(--pill-text);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+    .b-gap {
+      margin-top: 4px;
+      line-height: 1;
+    }
+    #frame .b-gap .odometer {
+      font-size: 40px;
+      font-weight: 700;
+    }
+
+    /* ---------- next battles ---------- */
+    .next {
+      grid-column: 5;
+      grid-row: 6 / 12;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+      contain: content;
+      box-sizing: border-box;
+      border: 2px solid var(--battle-border);
+      border-radius: 12px;
+      background: var(--battle-bg);
+    }
+    .next-head {
+      flex: 0 0 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      border-bottom: 2px solid var(--battle-border);
+      background: rgba(0, 0, 0, 0.18);
+    }
+    .next-head svg {
+      width: 16px;
+      height: 20px;
+      fill: #ffd84d;
+    }
+    .nb-list {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 6px;
+      min-height: 0;
+      transition: opacity 0.35s ease;
+    }
+    .nb-list.is-swapping {
+      opacity: 0;
+    }
+    .nb-item {
+      flex: 1 1 0;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 8px;
+      border-radius: 6px;
+      background: var(--eta-bg);
+    }
+    .nb-item.is-empty {
+      visibility: hidden;
+    }
+    .nb-side {
+      flex: 0 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+    .nb-avatar {
+      width: 52px;
+      height: 52px;
+      box-sizing: border-box;
+      border: 2px solid rgba(255, 255, 255, 0.9);
+      border-radius: 50%;
+      object-fit: cover;
+      background: var(--deep-bg);
+    }
+    .nb-rank {
+      padding: 1px 8px;
+      border-radius: 999px;
+      background: var(--pill-bg);
+      color: var(--pill-text);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .nb-mid {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 6px;
+    }
+    .nb-names {
+      max-width: 100%;
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.15;
+      text-transform: uppercase;
+    }
+    .nb-names span:nth-child(2) {
+      color: var(--muted);
+    }
+    .nb-names span {
+      display: block;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .nb-eta {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      white-space: nowrap;
+    }
+
+    /* ---------- new battle reveal (scene_main's dark "Up Next" + VS card) ---------- */
+    /* Translucent black over the board while the reveal is up; the blur is
+       .board.is-revealing. Not backdrop-filter: inside the scaled .frame,
+       Chromium sizes the backdrop wrong and fills the rest by mirroring,
+       which showed an upside-down copy of the board's top half below it.
+       visibility: hidden takes it out of rendering while it's not shown;
+       it flips only after the fade-out. */
+    .reveal-backdrop {
+      position: absolute;
+      inset: 0;
+      z-index: 50;
+      background: rgba(0, 0, 0, 0.55);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.5s ease, visibility 0s linear 0.5s;
+      pointer-events: none;
+    }
+    .reveal-backdrop.visible {
+      opacity: 1;
+      visibility: visible;
+      transition: opacity 0.5s ease, visibility 0s linear 0s;
+    }
+    /* Both phases share one grid cell, so "Up Next" morphs into the card
+       in place. */
+    .reveal-stage {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 51;
+      display: grid;
+      place-items: center;
+      pointer-events: none;
+    }
+    .up-next, .vs-card {
+      grid-area: 1 / 1;
+    }
+    .up-next {
+      font-family: 'Montserrat', sans-serif;
+      font-style: italic;
+      font-size: 40px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: #fff;
+      background: linear-gradient(115deg, var(--vs-from), var(--vs-to));
+      padding: 16px 48px;
+      border-radius: 10px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      transform: scale(0.85);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+    .up-next.visible {
+      opacity: 1;
+      transform: scale(1);
+    }
+    /* MDM's VS card: dark grey with broad diagonal light bands on the right,
+       first avatar top-left, second bottom-right, the two names in heavy
+       italic capitals staggered around a red VS tag. */
+    .vs-card {
+      position: relative;
+      width: 930px;
+      height: 372px;
+      overflow: hidden;
+      border-radius: 10px;
+      background: linear-gradient(115deg, var(--vs-from) 0%, var(--vs-to) 100%);
+      box-shadow: 0 16px 50px rgba(0, 0, 0, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      transform: scale(0.7);
+      transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+    /* The diagonal light bands, drifting right in a loop. The track is the
+       card plus one stripe period wider, slid by exactly one period (520px
+       along the 115deg stripes = 573.75px across), so the loop is seamless.
+       The mask on the fixed outer layer keeps the bands to the card's right
+       side, like before, while they move under it. Paused while the card
+       is hidden. */
+    .vs-stripes {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+      -webkit-mask-image: linear-gradient(to right, transparent 38%, #000 60%);
+              mask-image: linear-gradient(to right, transparent 38%, #000 60%);
+    }
+    .vs-stripes-track {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: -573.75px;
+      right: 0;
+      background: repeating-linear-gradient(115deg,
+        rgba(255, 255, 255, 0.07) 0 140px,
+        transparent 140px 220px,
+        rgba(255, 255, 255, 0.05) 220px 320px,
+        transparent 320px 520px);
+      animation: vs-stripes 4s linear infinite;
+    }
+    /* Its own GPU layer only while the card is up -- otherwise a ~1500x372
+       layer sat allocated the whole time behind an invisible card. */
+    .vs-card.visible .vs-stripes-track {
+      will-change: transform;
+    }
+    .vs-card:not(.visible) .vs-stripes-track {
+      animation-play-state: paused;
+    }
+    @keyframes vs-stripes {
+      from { transform: translateX(0); }
+      to   { transform: translateX(573.75px); }
+    }
+    .vs-card.visible {
+      opacity: 1;
+      transform: scale(1);
+    }
+    /* Salmon ring (see runRing): its own element over the reveal, so it can
+       leave the VS card. It slams in from far outside onto the card's edge,
+       and when the card fades it slides onto the sub gap battle box --
+       thinning to sit on the box's border, clear of its contents -- holds,
+       then fades out. Placed in frame pixels by runRing. */
+    .vs-ring-fly {
+      position: absolute;
+      z-index: 52;
+      box-sizing: border-box;
+      border-radius: 10px;
+      pointer-events: none;
+      opacity: 0;
+    }
+    /* Starts once the card has scaled in (0.4s); on the card's edge by ~2s. */
+    .vs-ring-fly.slam {
+      opacity: 1;
+      animation: vs-ring 1.5s cubic-bezier(0.3, 0.6, 0.3, 1) 0.5s both;
+    }
+    /* Same look as the end of vs-ring, without the animation, so the move
+       below can transition from it. */
+    .vs-ring-fly.landed {
+      opacity: 1;
+      outline: 17px solid #ff695e;
+      outline-offset: -17px;
+    }
+    /* --ring-move must match RING_MOVE_MS in the script. */
+    .vs-ring-fly.on-battle {
+      --ring-move: 1.2s;
+      --ring-ease: cubic-bezier(0.45, 0.05, 0.2, 1);
+      outline-width: 6px;
+      outline-offset: -6px;
+      border-radius: 12px;
+      will-change: left, top, width, height;
+      transition: left var(--ring-move) var(--ring-ease),
+                  top var(--ring-move) var(--ring-ease),
+                  width var(--ring-move) var(--ring-ease),
+                  height var(--ring-move) var(--ring-ease),
+                  border-radius var(--ring-move) var(--ring-ease),
+                  outline-width var(--ring-move) var(--ring-ease),
+                  outline-offset var(--ring-move) var(--ring-ease),
+                  opacity 0.5s ease;
+    }
+    .vs-ring-fly.on-battle.fading {
+      opacity: 0;
+    }
+    @keyframes vs-ring {
+      0%   { outline: 17px solid rgba(255, 105, 94, 0);    outline-offset: 105px; }
+      25%  { outline: 17px solid rgba(255, 105, 94, 0.5); }
+      100% { outline: 17px solid #ff695e;                  outline-offset: -17px; }
+    }
+    .vs-avatar {
+      position: absolute;
+      width: 150px;
+      height: 150px;
+      box-sizing: border-box;
+      border-radius: 50%;
+      object-fit: cover;
+      background: var(--deep-bg);
+    }
+    #vs-avatar-1 {
+      top: 38px;
+      left: 48px;
+      border: 4px solid rgba(255, 255, 255, 0.25);
+    }
+    #vs-avatar-2 {
+      bottom: 34px;
+      right: 48px;
+      border: 4px solid #ffffff;
+    }
+    .vs-text {
+      position: relative; /* above the ::before bands */
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+    .vs-name {
+      font-family: 'Montserrat', sans-serif;
+      font-style: italic;
+      font-size: 46px;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: #fff;
+      text-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+      /* Avatars take 48-198px and 732-882px of the 930px card; with the
+         ±45px stagger, 400px keeps each name 20px clear of its avatar. */
+      max-width: 400px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    /* "#42 RAYA" / "#43 JMP ...": each rank in its own colour, like the
+       battle bar's SUB GAP pill -- red for the upper one, green for the
+       lower one. The card is dark in both themes, so the bright pair. */
+    .vs-rank {
+      margin-right: 14px;
+    }
+    .vs-rank:empty {
+      display: none;
+    }
+    #vs-rank-1 {
+      color: var(--card-down);
+    }
+    #vs-rank-2 {
+      color: var(--card-up);
+    }
+    #vs-name-1 {
+      transform: translateX(-45px);
+    }
+    #vs-name-2 {
+      transform: translateX(45px);
+    }
+    .vs-badge {
+      font-family: 'Montserrat', sans-serif;
+      font-style: italic;
+      font-size: 22px;
+      font-weight: 800;
+      color: #fff;
+      background: #ff5a6e;
+      padding: 4px 22px;
+    }
+
+    /* ---------- loading screen (same as scene_main / fysc3_testing) ---------- */
+    /* Over the board, under the "Up Next" reveal (z-index 50). */
+    .loading-background {
+      position: absolute;
+      inset: 0;
+      background-color: rgba(0, 0, 0, 0.85);
+      z-index: 20;
+      opacity: 0.6;
+    }
+    #loading-box {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 21;
+      text-align: center;
+    }
+    /* Blurs the board being built up behind the overlay; cleared once
+       loading finishes so the reveal is sharp. */
+    .board.is-loading {
+      filter: blur(4px);
+    }
+    /* Behind the new battle reveal (see .reveal-backdrop). .board's filter
+       transition fades it in and out with the backdrop. */
+    .board.is-revealing {
+      filter: blur(6px);
+    }
+    .material-spinner {
+      display: block;
+      margin: 0 auto 20px;
+      animation: material-rotate 1.6s linear infinite;
+    }
+    .material-spinner-circle {
+      fill: none;
+      stroke-width: 5;
+      stroke-linecap: round;
+      transform-origin: center;
+      animation: material-dash 1.6s ease-in-out infinite, material-color 6.4s linear infinite;
+    }
+    @keyframes material-rotate {
+      100% { transform: rotate(360deg); }
+    }
+    @keyframes material-dash {
+      0%   { stroke-dasharray: 1, 200; stroke-dashoffset: 0; }
+      50%  { stroke-dasharray: 110, 200; stroke-dashoffset: -35; }
+      100% { stroke-dasharray: 110, 200; stroke-dashoffset: -170; }
+    }
+    @keyframes material-color {
+      0%, 100% { stroke: #ffc7f5; }
+      33%      { stroke: #ff2fb0; }
+      66%      { stroke: #c400ff; }
+    }
+    .pop-wrapper.pop-out {
+      animation: popDown 0.5s ease forwards;
+    }
+    @keyframes popDown {
+      0%   { transform: scale(1); opacity: 1; }
+      35%  { transform: scale(1.15); opacity: 1; }
+      100% { transform: translateY(70px) scale(0); opacity: 0; }
+    }
+    .success-text {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      color: #ffffff;
+      font-family: 'Outfit', sans-serif;
+      font-size: 30px;
+      font-weight: 700;
+      text-align: center;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75);
+      opacity: 0;
+      transform: scale(0.5);
+      animation: successPopIn 0.4s ease forwards, successColorShift 0.7s 0.8s ease-out forwards;
+    }
+    .success-text.fade-out {
+      color: #ff2fb0;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75), 0 0 14px rgba(255, 47, 176, 0.35);
+      animation: successFadeOut 0.5s ease forwards;
+    }
+    .success-checkmark {
+      width: 62px;
+      height: 62px;
+      overflow: visible;
+      filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.75));
+      animation: successCheckPulse 0.5s 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    @keyframes successColorShift {
+      0% {
+        color: #ffffff;
+        text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75), 0 0 0 rgba(255, 47, 176, 0);
+      }
+      35% {
+        color: #ffc7f5;
+        text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75), 0 0 22px rgba(255, 47, 176, 0.9);
+      }
+      100% {
+        color: #ff2fb0;
+        text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75), 0 0 14px rgba(255, 47, 176, 0.35);
+      }
+    }
+    @keyframes successCheckPulse {
+      0%   { transform: scale(1); }
+      40%  { transform: scale(1.18); }
+      100% { transform: scale(1); }
+    }
+    .success-checkmark-circle {
+      stroke: currentColor;
+      stroke-width: 3;
+      stroke-dasharray: 166;
+      stroke-dashoffset: 166;
+      animation: successCircleDraw 0.5s ease-out forwards;
+    }
+    .success-checkmark-check {
+      stroke: currentColor;
+      stroke-width: 4;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-dasharray: 48;
+      stroke-dashoffset: 48;
+      animation: successCheckDraw 0.35s 0.45s ease-out forwards;
+    }
+    @keyframes successCircleDraw {
+      to { stroke-dashoffset: 0; }
+    }
+    @keyframes successCheckDraw {
+      to { stroke-dashoffset: 0; }
+    }
+    @keyframes successPopIn {
+      0%   { opacity: 0; transform: scale(0.5); }
+      60%  { opacity: 1; transform: scale(1.1); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    @keyframes successFadeOut {
+      from { opacity: 1; transform: scale(1); }
+      to   { opacity: 0; transform: scale(0.85); }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame" id="frame">
+    <div class="board" id="board">
+      <div class="battle">
+        <div class="battle-stats">
+          <span><b id="ss-watching">--</b> WATCHING</span>
+          <span class="sep">|</span>
+          <span><svg viewBox="0 0 24 24"><path d="M23 10a2 2 0 0 0-2-2h-6.32l.96-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.58C7.22 7.95 7 8.45 7 9v10a2 2 0 0 0 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2M1 21h4V9H1v12z"/></svg><b id="ss-likes">--</b> LIKES</span>
+          <span class="sep">|</span>
+          <span><b id="ss-views">--</b> VIEWS</span>
+        </div>
+        <div class="battle-body" id="battle-body">
+          <img class="b-fire" id="b-fire-upper" alt="">
+          <img class="b-fire" id="b-fire-lower" alt="">
+          <div class="b-side" id="b-upper">
+            <div class="b-top"><img class="b-avatar" alt="" referrerpolicy="no-referrer"><span class="b-rank"></span></div>
+            <div class="b-name"></div>
+            <div class="b-count"></div>
+          </div>
+          <div class="b-mid">
+            <div class="eta">
+              <div class="eta-box"><b id="eta-d">--</b><small>DAY</small></div>
+              <div class="eta-box"><b id="eta-h">--</b><small>HRS</small></div>
+              <div class="eta-box"><b id="eta-m">--</b><small>MIN</small></div>
+              <div class="eta-box"><b id="eta-s">--</b><small>SEC</small></div>
+            </div>
+            <div class="eta-note">THE ESTIMATED TIME MAY BE DIFFERENT FROM THE ACTUAL ONE.</div>
+            <div class="gap-pill">SUB GAP</div>
+            <div class="b-gap" id="b-gap"></div>
+          </div>
+          <div class="b-side is-right" id="b-lower">
+            <div class="b-top"><span class="b-rank"></span><img class="b-avatar" alt="" referrerpolicy="no-referrer"></div>
+            <div class="b-name"></div>
+            <div class="b-count"></div>
+          </div>
+        </div>
+      </div>
+      <div class="next">
+        <div class="next-head"><svg viewBox="0 0 16 20"><path d="M10 0 1 12h6l-2 8 10-12H9z"/></svg>NEXT BATTLE</div>
+        <div class="nb-list" id="nb-list">
+          <div class="nb-item is-empty"></div>
+          <div class="nb-item is-empty"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- New battle reveal (see runReveal). Inside the frame so it scales
+         with it. -->
+    <div class="reveal-backdrop" id="reveal-backdrop"></div>
+    <div class="reveal-stage">
+      <div class="up-next" id="up-next">Up Next</div>
+      <div class="vs-card" id="vs-card">
+        <div class="vs-stripes"><div class="vs-stripes-track"></div></div>
+        <img class="vs-avatar" id="vs-avatar-1" alt="" referrerpolicy="no-referrer">
+        <div class="vs-text">
+          <div class="vs-name" id="vs-name-1"><span class="vs-rank" id="vs-rank-1"></span><span id="vs-name-text-1"></span></div>
+          <div class="vs-badge">VS</div>
+          <div class="vs-name" id="vs-name-2"><span class="vs-rank" id="vs-rank-2"></span><span id="vs-name-text-2"></span></div>
+        </div>
+        <img class="vs-avatar" id="vs-avatar-2" alt="" referrerpolicy="no-referrer">
+      </div>
+    </div>
+    <div class="vs-ring-fly" id="vs-ring-fly"></div>
+  </div>
+
+  <script type="text/javascript">
+    // ----------------------------------------------------------------
+    // Counter colour flash + odo.js update (same as scene_main.html)
+    // ----------------------------------------------------------------
+    const COUNTER_FLASH_HALF_MS = 500;
+    const COUNTER_FLASH_STEP_MS = 200;
+    const counterFlashes = new Map();
+    let counterFlashTimer = null;
+    const flashColorCtx = document.createElement('canvas').getContext('2d');
+    function parseFlashColor(str, fallback) {
+      flashColorCtx.fillStyle = fallback;
+      if (str && str.trim()) flashColorCtx.fillStyle = str.trim();
+      const s = flashColorCtx.fillStyle;
+      if (s[0] === '#') return [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
+      return s.match(/[\d.]+/g).slice(0, 3).map(Number);
+    }
+    function counterFlashColors(el) {
+      if (el._flashColors) return el._flashColors;
+      const cs = getComputedStyle(el);
+      el._flashColors = {
+        base: parseFlashColor(cs.getPropertyValue('--color'), '#ffffff'),
+        up: parseFlashColor(cs.getPropertyValue('--upColor'), '#4ff09a'),
+        down: parseFlashColor(cs.getPropertyValue('--downColor'), '#ff6b6b')
+      };
+      return el._flashColors;
+    }
+    function counterFlashLevel(f, now) {
+      const t = now - f.start;
+      if (t < COUNTER_FLASH_HALF_MS) return f.from + (1 - f.from) * t / COUNTER_FLASH_HALF_MS;
+      return Math.max(0, 1 - (t - COUNTER_FLASH_HALF_MS) / COUNTER_FLASH_HALF_MS);
+    }
+    function stepCounterFlashes() {
+      const now = performance.now();
+      counterFlashes.forEach((f, el) => {
+        if (now - f.start >= COUNTER_FLASH_HALF_MS * 2) {
+          el.style.color = '';
+          counterFlashes.delete(el);
+          return;
+        }
+        const l = counterFlashLevel(f, now);
+        const k = l * l * (3 - 2 * l);
+        const c = f.base.map((b, i) => Math.round(b + (f.peak[i] - b) * k));
+        el.style.color = 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')';
+      });
+      if (!counterFlashes.size) {
+        clearInterval(counterFlashTimer);
+        counterFlashTimer = null;
+      }
+    }
+    function startCounterFlash(el, up) {
+      const colors = counterFlashColors(el);
+      const now = performance.now();
+      const cur = counterFlashes.get(el);
+      counterFlashes.set(el, {
+        start: now,
+        from: cur ? counterFlashLevel(cur, now) : 0,
+        base: colors.base,
+        peak: up ? colors.up : colors.down
+      });
+      if (!counterFlashTimer) counterFlashTimer = setInterval(stepCounterFlashes, COUNTER_FLASH_STEP_MS);
+    }
+    Odometer.prototype.update = function (newValue) {
+      newValue = this.cleanValue(newValue);
+      // A NaN (or non-number) must not get in: the diff below would be NaN,
+      // the !diff check would bail, and every later real value would be
+      // ignored too.
+      if (!Number.isFinite(newValue)) return;
+      const diff = newValue - this.value;
+      if (!diff) return;
+      const el = this.el;
+      el.classList.remove('odometer-animating-up', 'odoUp', 'odometer-animating-down', 'odoDown', 'odometer-animating');
+      if (diff > 0) el.classList.add('odometer-animating-up', 'odoUp');
+      else el.classList.add('odometer-animating-down', 'odoDown');
+      startCounterFlash(el, diff > 0);
+      this.stopWatchingMutations();
+      this.animate(newValue);
+      this.startWatchingMutations();
+      requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('odometer-animating')));
+      return (this.value = newValue);
+    };
+
+    // ----------------------------------------------------------------
+    // Counter modes (same two as scene_main.html)
+    // ----------------------------------------------------------------
+    // "odometer" (default): odo.js, the classic odometer -- far lighter on
+    // the CPU, which matters with ~108 counters here (in headless Chrome
+    // with ~60 counters NumberFlow kept the main thread ~75% busy vs ~20%
+    // for odo.js). "numberflow": NumberFlow (number-flow.barvian.me),
+    // smooth rolling digits, on the O key or ?counter=numberflow. Both take the
+    // same new Counter({ el, value }) / update(value) and do the same
+    // green/red flash; the element keeps the .odometer class, so the page's
+    // CSS sizes and colours it either way.
+    //
+    // ?counter=numberflow / ?counter=odometer in the URL wins; otherwise
+    // the last choice made with the O key.
+    const NUMBER_FLOW_URL = 'https://cdn.jsdelivr.net/npm/number-flow@0.6.2/+esm';
+    const NUMBER_FLOW_TIMEOUT_MS = 8000;
+    const COUNTER_MODE_KEY = 'fysc_top105_counter';
+    class NumberFlowCounter {
+      constructor({ el, value }) {
+        this.el = el;
+        el.classList.add('odometer');
+        el.textContent = '';
+        this.flow = document.createElement('number-flow');
+        // Windows reports "reduced motion" whenever its Animation effects
+        // setting is off (common on stream PCs), which would make
+        // NumberFlow skip its roll -- the motion is the point here.
+        this.flow.respectMotionPreference = false;
+        el.appendChild(this.flow);
+        this.flow.update(value);
+        this.value = value;
+      }
+      update(value) {
+        if (value === this.value) return;
+        startCounterFlash(this.el, value > this.value);
+        this.flow.update(value);
+        this.value = value;
+      }
+    }
+    // NumberFlow needs CSS mod() (Chrome 125) and linear() easing (113) to
+    // animate and lay its digits out right; OBS 30's browser source is
+    // Chromium 103, so there it falls back to odo.js.
+    function numberFlowSupported() {
+      try {
+        document.createElement('div').animate({ opacity: 0 }, { easing: 'linear(0, 1)' });
+      } catch (e) {
+        return false;
+      }
+      return !!(window.CSS && CSS.supports && CSS.supports('line-height', 'mod(1,1)'));
+    }
+    function wantedCounterMode() {
+      let mode = new URLSearchParams(location.search).get('counter');
+      if (!mode) {
+        try { mode = localStorage.getItem(COUNTER_MODE_KEY); } catch (e) {}
+      }
+      return mode === 'numberflow' ? 'numberflow' : 'odometer';
+    }
+    // Loads NumberFlow's module once; resolves true if it's usable. A CDN
+    // that hangs instead of failing gets NUMBER_FLOW_TIMEOUT_MS. When it
+    // isn't usable, numberFlowProblem says why (shown on O, see
+    // showCounterNotice, and logged on load).
+    let numberFlowLoad = null;
+    let numberFlowProblem = '';
+    function loadNumberFlow() {
+      if (!numberFlowSupported()) {
+        const v = (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1];
+        numberFlowProblem = 'this browser is too old for it (' + (v ? 'Chromium ' + v + ', ' : '') + 'needs 125+)';
+        return Promise.resolve(false);
+      }
+      if (customElements.get('number-flow')) return Promise.resolve(true);
+      if (!numberFlowLoad) {
+        numberFlowLoad = Promise.race([
+          import(NUMBER_FLOW_URL),
+          new Promise(resolve => setTimeout(resolve, NUMBER_FLOW_TIMEOUT_MS))
+        ]).catch(() => {}).then(() => {
+          const ok = !!customElements.get('number-flow');
+          if (!ok) {
+            numberFlowLoad = null; // try again on the next O press
+            numberFlowProblem = "couldn't download it from cdn.jsdelivr.net";
+          }
+          return ok;
+        });
+      }
+      return numberFlowLoad;
+    }
+    let counterMode = wantedCounterMode();
+    let Counter = Odometer; // NumberFlow swapped in by window.onload if wanted
+
+    const API_URL = '/top50_youtube_hexzd/live?akey=fysc-local-key&skey=fysc-local-secret';
+    const EXCLUDED = new Set(['RyanTheYT', 'YouTube Movies', 'Gaming', 'Music', 'Jarold', 'Orestas', 'Alex YT', 'FYSC ERROR']);
+    const TOP_N = 105;
+    const POLL_MS = 2000;
+    const SAMPLE_MS = 10 * 1000;
+    const RATE_WINDOW_MS = 10 * 60 * 1000;
+    const MIN_RATE_SPAN_MS = 10 * 1000;
+    const BASE_INTERVAL = 60000;
+    // Battles are re-picked this often (not every poll), and a running one
+    // that just stopped closing in gets at least BATTLE_MIN_MS on screen.
+    const BATTLE_CHECK_MS = 15 * 1000;
+    const BATTLE_MIN_MS = 60 * 1000;
+    const BATTLE_FADE_MS = 350;
+    const ETA_JITTER_MS = 60 * 1000;
+    const STREAM_ID = 'XRytlSxnuhY';
+
+    function getCssTimeVariable(varName, fallbackMs) {
+      const raw = getComputedStyle(document.body).getPropertyValue(varName).trim();
+      if (!raw) return fallbackMs;
+      if (raw.endsWith('ms')) return parseFloat(raw);
+      if (raw.endsWith('s')) return parseFloat(raw) * 1000;
+      return parseFloat(raw) || fallbackMs;
+    }
+    const ODOMETER_ANIM_MS = getCssTimeVariable('--odoSpeed', 1000);
+
+    // Wrapped: a blocked sessionStorage throws, which would kill the whole
+    // inline script before the board was built.
+    const CLIENT_ID = (function () {
+      const id = 'top100-' + Math.random().toString(36).slice(2) + '-' + Date.now();
+      try {
+        const saved = sessionStorage.getItem('fysc_top100_client_id');
+        if (saved) return saved;
+        sessionStorage.setItem('fysc_top100_client_id', id);
+      } catch (e) {}
+      return id;
+    })();
+
+    function random(from, to) {
+      return Math.floor(Math.random() * (to - from)) + from;
+    }
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    // ----------------------------------------------------------------
+    // Avatars (same fallback chain as scene_main)
+    // ----------------------------------------------------------------
+    const DEFAULT_AVATAR = 'data:image/svg+xml,' + encodeURIComponent(
+      "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'>" +
+      "<rect width='64' height='64' fill='#9aa0a6'/>" +
+      "<circle cx='32' cy='25' r='12' fill='#e8eaed'/>" +
+      "<path d='M10 60c2-13 11-20 22-20s20 7 22 20z' fill='#e8eaed'/></svg>"
+    );
+    function sizedAvatar(url, px) {
+      if (!url || !/yt3\.(ggpht|googleusercontent)\.com/.test(url)) return url;
+      return url.replace(/=s\d+/, '=s' + px);
+    }
+    function handleAvatarError(img) {
+      const stage = parseInt(img.dataset.fallback || '0', 10);
+      img.dataset.fallback = stage + 1;
+      if (stage === 0) {
+        img.src = 'https://www.banner.yt/' + img.dataset.cid + '/avatar';
+      } else {
+        img.onerror = null;
+        img.src = DEFAULT_AVATAR;
+      }
+    }
+    // Only touches the <img> when the picture actually changed.
+    function setAvatar(img, cid, url, px) {
+      const src = sizedAvatar(url, px) || DEFAULT_AVATAR;
+      if (img.dataset.orig === src && img.dataset.cid === cid) return;
+      img.dataset.cid = cid;
+      img.dataset.orig = src;
+      img.dataset.fallback = '0';
+      img.onerror = () => handleAvatarError(img);
+      img.src = src;
+    }
+
+    // ----------------------------------------------------------------
+    // Rank effects -- the same stages and thresholds as scene_main, by
+    // each channel's "+X/day" rate (see dailyRate)
+    // ----------------------------------------------------------------
+    const fireStages = [
+      { threshold:         0, src: '/MDM-lilianaV-FYSC/snowflakes.gif',   color: '#343434' },
+      { threshold:     25000, none: true, color: 'white' },
+      { threshold:    250000, color: '#343434', bar: { bg: '#9B67FE', track: '#EFFEFE', fill: '#6624F9', pct: 12.5 } },
+      { threshold:    350000, color: '#343434', bar: { bg: '#BDE392', track: '#FFFFFF', fill: '#85F116', pct: 25 } },
+      { threshold:    500000, color: '#343434', bar: { bg: '#EBCA94', track: '#FFFFFF', fill: '#FD9F09', pct: 50 } },
+      { threshold:    750000, color: '#343434', bar: { bg: '#86BDF0', track: '#FFFFFF', fill: '#0D86FE', pct: 75 } },
+      { threshold:   1000000, color: '#343434', bar: { bg: '#F5CFBF', track: '#FFFFFF', fill: '#FF4D1F', pct: 100 } },
+      { threshold:   2000000, src: '/MDM-lilianaV-FYSC/orangefirefixed.gif',     color: '#343434' },
+      { threshold:   3500000, src: '/MDM-lilianaV-FYSC/redextremefire.gif',      color: 'white' },
+      { threshold:   5000000, src: '/MDM-lilianaV-FYSC/yellow_fire.gif',         color: 'white' },
+      { threshold:   7500000, src: '/MDM-lilianaV-FYSC/red_fire.gif',            color: 'white' },
+      { threshold:  10000000, src: '/MDM-lilianaV-FYSC/green_fire.gif',          color: 'white' },
+      { threshold:  15000000, src: '/MDM-lilianaV-FYSC/blue_fire.gif',           color: 'white' },
+      { threshold:  25000000, src: '/MDM-lilianaV-FYSC/purple_fire.gif',         color: 'white' },
+      { threshold:  35000000, src: '/MDM-lilianaV-FYSC/blue_flame.gif',          color: 'white' },
+      { threshold:  50000000, src: '/MDM-lilianaV-FYSC/white_splash.gif',        color: 'white' },
+      { threshold:  65000000, src: '/MDM-lilianaV-FYSC/rainbow.gif',             color: 'white' },
+      { threshold:  80000000, src: '/MDM-lilianaV-FYSC/rainring.gif',            color: 'white' },
+      { threshold: 100000000, src: '/MDM-lilianaV-FYSC/double_rainbow_ring.gif', color: 'white' },
+      { threshold: 200000000, src: '/MDM-lilianaV-FYSC/rainbow_fire_90.gif',     color: 'white' },
+    ];
+    const LOSS_THRESHOLD = -10;
+    const lossStage = { threshold: LOSS_THRESHOLD, src: '/MDM-lilianaV-FYSC/red_streaks.gif', color: 'white' };
+    function getFireStage(rate) {
+      if (rate <= LOSS_THRESHOLD) return lossStage;
+      let chosen = fireStages[0];
+      for (const stage of fireStages) {
+        if (rate >= stage.threshold) chosen = stage;
+      }
+      return chosen;
+    }
+
+    const MAX_NEW_GIFS_PER_WINDOW = 5;
+    const GIF_WINDOW_MS = 3000;
+    let recentGifStarts = [];
+    const barStages = fireStages.filter(s => s.bar);
+    const staticFallbackStage = barStages[barStages.length - 1];
+    const BAR_STEP_MS = 350;
+    let perfMode = false; // admin.html's Performance mode (see applyPerfConfig)
+
+    // At most MAX_LIVE_GIFS animated GIFs on the board at once -- every
+    // playing GIF is decoded and repainted each frame, and up to 105 could
+    // otherwise run together. The slots go to the channels with the biggest
+    // rates (losses by size), redone each poll (refreshGifAllowance); the
+    // rest get what Performance mode shows: the full bar, or no effect.
+    const MAX_LIVE_GIFS = 20;
+    let gifAllowed = new Set(); // cids that may show a GIF right now
+    function stageIsGif(stage) {
+      return !stage.bar && !stage.none && !!stage.src && stage.src.endsWith('.gif');
+    }
+    function refreshGifAllowance() {
+      const wanting = [];
+      for (const cid of cards.keys()) {
+        const rate = dailyRate(cid);
+        if (rate !== null && stageIsGif(getFireStage(rate))) wanting.push({ cid: cid, rate: Math.abs(rate) });
+      }
+      wanting.sort((a, b) => b.rate - a.rate);
+      const next = new Set(wanting.slice(0, MAX_LIVE_GIFS).map(w => w.cid));
+      // A card whose allowance flipped is redrawn on its next updateEffect.
+      for (const [cid, card] of cards) {
+        if (next.has(cid) !== gifAllowed.has(cid)) card.effectStage = null;
+      }
+      gifAllowed = next;
+    }
+
+    function ensureGainBar(elebox) {
+      let bar = elebox.children('.gain-bar');
+      if (bar.length) return bar;
+      bar = $('<div class="gain-bar"><div class="gain-bar-track"><div class="gain-bar-fill"></div></div></div>');
+      bar[0].style.setProperty('--bar-step', BAR_STEP_MS + 'ms');
+      elebox.append(bar);
+      applyBarStage(bar, barStages[0], 0);
+      bar[0].offsetWidth;
+      bar.data('stageIdx', -1);
+      return bar;
+    }
+    function applyBarStage(bar, stage, pct) {
+      const panel = bar[0];
+      const track = panel.firstChild;
+      const fill = track.firstChild;
+      panel.style.backgroundColor = stage.bar.bg;
+      track.style.backgroundColor = stage.bar.track;
+      fill.style.backgroundColor = stage.bar.fill;
+      fill.style.width = (pct === undefined ? stage.bar.pct : pct) + '%';
+    }
+    function animateBarFill(elebox, target, onFull) {
+      const bar = ensureGainBar(elebox);
+      clearTimeout(bar.data('stepTimeout'));
+      const targetIdx = target.bar ? barStages.indexOf(target) : barStages.length - 1;
+      let idx = bar.data('stageIdx');
+      if (targetIdx <= idx) {
+        applyBarStage(bar, barStages[targetIdx]);
+        bar.data('stageIdx', targetIdx);
+        if (onFull) bar.data('stepTimeout', setTimeout(onFull, BAR_STEP_MS));
+        return;
+      }
+      (function step() {
+        idx++;
+        applyBarStage(bar, barStages[idx]);
+        bar.data('stageIdx', idx);
+        if (idx < targetIdx) bar.data('stepTimeout', setTimeout(step, BAR_STEP_MS));
+        else if (onFull) bar.data('stepTimeout', setTimeout(onFull, BAR_STEP_MS));
+      })();
+    }
+    function removeGainBar(elebox) {
+      const bar = elebox.children('.gain-bar');
+      clearTimeout(bar.data('stepTimeout'));
+      bar.remove();
+    }
+    function canStartNewGif() {
+      const now = Date.now();
+      recentGifStarts = recentGifStarts.filter(t => now - t < GIF_WINDOW_MS);
+      if (recentGifStarts.length >= MAX_NEW_GIFS_PER_WINDOW) return false;
+      recentGifStarts.push(now);
+      return true;
+    }
+    // A card over the MAX_LIVE_GIFS cap shows its fire's first frame as a
+    // still PNG -- no per-frame decode cost, but the right colour for its
+    // rate (it used to get the 1M full bar, which read as a broken fire).
+    // One decode per GIF, shared by every card; null if it can't be read.
+    const stillFrames = new Map(); // gif src -> Promise<dataURL | null>
+    function stillFrame(src) {
+      let p = stillFrames.get(src);
+      if (!p) {
+        p = new Promise(resolve => {
+          const img = new Image();
+          img.onload = () => {
+            try {
+              const c = document.createElement('canvas');
+              c.width = img.naturalWidth;
+              c.height = img.naturalHeight;
+              c.getContext('2d').drawImage(img, 0, 0);
+              resolve(c.toDataURL('image/png'));
+            } catch (e) {
+              resolve(null);
+            }
+          };
+          img.onerror = () => resolve(null);
+          img.src = src;
+        });
+        stillFrames.set(src, p);
+      }
+      return p;
+    }
+    function showStill(elebox, stage) {
+      elebox.data('stillFor', stage.src);
+      stillFrame(stage.src).then(url => {
+        // Another effect was applied while this one was decoding.
+        if (elebox.data('stillFor') !== stage.src) return;
+        if (!url) {
+          elebox.find('.fire-overlay').remove();
+          animateBarFill(elebox, staticFallbackStage);
+          return;
+        }
+        removeGainBar(elebox);
+        const fire = elebox.find('.fire-overlay');
+        if (fire.length) {
+          if (fire.attr('src') !== url) fire.attr('src', url);
+        } else {
+          elebox.append('<img class="fire-overlay" src="' + url + '" style="' + FIRE_OVERLAY_STYLE + '" />');
+        }
+      });
+    }
+    const FIRE_OVERLAY_STYLE = 'position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;z-index:1;pointer-events:none;';
+    function clearEffect(elebox) {
+      removeGainBar(elebox);
+      elebox.find('.fire-overlay').remove();
+      elebox.find('h4').css({ color: '', textShadow: '' });
+    }
+    // Returns false only when a new GIF was held back; the next poll retries.
+    // allowGif: false when this card is over the MAX_LIVE_GIFS cap.
+    function fireSystem(elebox, rate, allowGif) {
+      elebox.removeData('stillFor'); // cancels a still that's still decoding
+      let stage = getFireStage(rate);
+      if (stage.none) {
+        clearEffect(elebox);
+        return true;
+      }
+      const aboveBars = stage.threshold > staticFallbackStage.threshold;
+      const overlay = elebox.find('.fire-overlay');
+      let still = false;
+      if (stageIsGif(stage)) {
+        if (perfMode || !allowGif) {
+          if (!aboveBars) {
+            clearEffect(elebox);
+            return true;
+          }
+          if (perfMode) stage = staticFallbackStage;
+          else still = true;
+        } else if (!overlay.length && !canStartNewGif()) {
+          return false;
+        }
+      }
+      if (still) {
+        showStill(elebox, stage);
+      } else if (stage.bar) {
+        overlay.remove();
+        animateBarFill(elebox, stage);
+      } else {
+        const overlayStyle = FIRE_OVERLAY_STYLE;
+        const ignite = function () {
+          removeGainBar(elebox);
+          const fire = elebox.find('.fire-overlay');
+          if (fire.length) {
+            if (fire.attr('src') !== stage.src) fire.attr('src', stage.src);
+          } else {
+            elebox.append('<img class="fire-overlay" src="' + stage.src + '" style="' + overlayStyle + '" />');
+          }
+        };
+        if (overlay.length || !aboveBars) ignite();
+        else animateBarFill(elebox, stage, ignite);
+      }
+      const color = stage === fireStages[0] ? 'white' : stage.color;
+      elebox.find('h4').css({
+        color: color,
+        textShadow: color === 'white' ? '0 1px 3px rgba(0, 0, 0, 0.8)' : ''
+      });
+      return true;
+    }
+
+    // ----------------------------------------------------------------
+    // Growth history (for the battles' closing speed and ETAs)
+    // ----------------------------------------------------------------
+    const history = new Map(); // cid -> [{ t, subs }], oldest first
+    function recordSample(cid, subs, now) {
+      let h = history.get(cid);
+      if (!h) {
+        h = [];
+        history.set(cid, h);
+      }
+      const last = h[h.length - 1];
+      if (!last || now - last.t >= SAMPLE_MS) h.push({ t: now, subs: subs });
+      while (h.length && now - h[0].t > RATE_WINDOW_MS) h.shift();
+    }
+    // Subs per hour across the window, or null without enough history yet.
+    function hourlyRate(cid, subs, now) {
+      const h = history.get(cid);
+      if (!h || !h.length) return null;
+      const dt = now - h[0].t;
+      if (dt < MIN_RATE_SPAN_MS) return null;
+      return (subs - h[0].subs) * 3600000 / dt;
+    }
+
+    // ----------------------------------------------------------------
+    // Displayed counts + sub randomizer (same cadence as scene_main)
+    // ----------------------------------------------------------------
+    const shown = new Map(); // cid -> { cid, subs, phaseOffset, nextAt, timer }
+    // REAL_COUNT_GAP_SCALE stretches every channel's wait for its next real
+    // count: fewer counter rolls at once (each odo.js roll rebuilds that
+    // number's digits, the board's biggest main-thread cost). The +1 ticks
+    // (scheduleRandomSubUpdate) keep their own 30-35s.
+    const REAL_COUNT_GAP_SCALE = 1.5;
+    function nextUpdateDelay(subs, phaseOffset) {
+      const bySubs = BASE_INTERVAL / (Math.max(subs, 1) / 1000) + Math.random() * 15000;
+      const floor = 1500 + Math.random() * 500;
+      return Math.abs(bySubs + floor + phaseOffset) * REAL_COUNT_GAP_SCALE;
+    }
+    function getShown(c, now) {
+      let s = shown.get(c.cid);
+      if (!s) {
+        s = { cid: c.cid, subs: c.subs, phaseOffset: random(0, 20000) };
+        s.nextAt = now + nextUpdateDelay(c.subs, s.phaseOffset);
+        shown.set(c.cid, s);
+        scheduleRandomSubUpdate(s, random(0, 35000));
+      }
+      return s;
+    }
+    function setShownSubs(s, subs) {
+      s.subs = subs;
+      const card = cards.get(s.cid);
+      if (card) {
+        updateCount(card, subs);
+        swapIfPassed(s.cid);
+      }
+      if (s.cid === battle.upper || s.cid === battle.lower) updateBattleCounts();
+    }
+    function scheduleRandomSubUpdate(s, initialDelay) {
+      const delay = (typeof initialDelay === 'number') ? initialDelay : random(30000, 35000);
+      s.timer = setTimeout(() => {
+        if (shown.get(s.cid) !== s) return;
+        setShownSubs(s, s.subs + 1);
+        scheduleRandomSubUpdate(s);
+      }, delay);
+    }
+    function applyRealCount(c, now) {
+      const s = shown.get(c.cid);
+      if (!s || now < s.nextAt || s.subs === c.subs) return;
+      setShownSubs(s, c.subs);
+      s.nextAt = now + nextUpdateDelay(c.subs, s.phaseOffset);
+    }
+    function pruneShown() {
+      for (const [cid, s] of shown) {
+        if (!cards.has(cid)) {
+          clearTimeout(s.timer);
+          shown.delete(cid);
+        }
+      }
+    }
+    function displayedSubs(cid) {
+      const s = shown.get(cid);
+      if (s) return s.subs;
+      const c = lastByCid.get(cid);
+      return c ? c.subs : 0;
+    }
+
+    // Long counts shrink to fit instead of overflowing. Width from Roboto's
+    // advances (digits 0.562em, commas 0.25em), so it never forces a layout.
+    const COUNT_FIT = {
+      card: { base: 23, avail: 208 },
+      side: { base: 46, avail: 290 },
+      gap:  { base: 40, avail: 290 }
+    };
+    function fitOdo(el, value, fit) {
+      const digits = String(Math.abs(Math.round(value))).length;
+      const commas = Math.floor((digits - 1) / 3);
+      const size = Math.min(fit.base, Math.floor(fit.avail / (0.562 * digits + 0.25 * commas))) + 'px';
+      if (el.style.fontSize !== size) el.style.fontSize = size;
+    }
+
+    // ----------------------------------------------------------------
+    // Cards
+    // ----------------------------------------------------------------
+    const boardEl = document.getElementById('board');
+    const cards = new Map(); // cid -> card
+    let gridOrder = []; // cids in on-screen order
+    let lastByCid = new Map();
+
+    // Board slot (column, row) for the card at 0-based position idx, on the
+    // 6 x 21 grid:
+    //   column 1:    ranks 1-21, rows 1-21
+    //   columns 2-4: 16 each -- 5 above the battle (rows 1-5), 11 below it
+    //                (rows 11-21): 22-37, 38-53, 54-69
+    //   column 5:    15 -- 5 above NEXT BATTLE, 10 below it (rows 12-21):
+    //                70-84
+    //   column 6:    ranks 85-105, rows 1-21
+    function cellFor(idx) {
+      if (idx < 21) return [1, idx + 1];
+      if (idx < 69) {
+        const k = idx - 21;
+        const r = k % 16;
+        return [2 + Math.floor(k / 16), r < 5 ? r + 1 : r + 6];
+      }
+      if (idx < 84) {
+        const r = idx - 69;
+        return [5, r < 5 ? r + 1 : r + 7];
+      }
+      return [6, idx - 83];
+    }
+
+    function createCard(c, now) {
+      const subs = getShown(c, now).subs;
+      const el = document.createElement('div');
+      el.className = revealStarted ? 'card' : 'card is-pending';
+      el.innerHTML =
+        '<div class="rank-box"><h4 class="rank-text"></h4></div>' +
+        '<img class="avatar" alt="" referrerpolicy="no-referrer">' +
+        '<div class="info"><div class="name"></div><div class="count"><div class="odometer odometer-theme-minimal"></div></div></div>';
+      const card = {
+        cid: c.cid,
+        el: el,
+        rankBox: $(el.querySelector('.rank-box')),
+        rankText: el.querySelector('.rank-text'),
+        img: el.querySelector('.avatar'),
+        nameEl: el.querySelector('.name'),
+        odoEl: el.querySelector('.odometer'),
+        idx: -1,
+        lastSubs: subs
+      };
+      setCardInfo(card, c);
+      fitOdo(card.odoEl, subs, COUNT_FIT.card);
+      card.odo = new Counter({ el: card.odoEl, value: subs, duration: ODOMETER_ANIM_MS });
+      return card;
+    }
+    function setCardInfo(card, c) {
+      card.created = c.created || null; // channel creation date (ISO), when the server has it
+      const name = c.cname || '';
+      if (card.nameEl.textContent !== name) card.nameEl.textContent = name;
+      setAvatar(card.img, c.cid, c.cimage, 88);
+    }
+    function updateCount(card, subs) {
+      if (subs === card.lastSubs) return;
+      card.lastSubs = subs;
+      fitOdo(card.odoEl, subs, COUNT_FIT.card);
+      card.odo.update(subs);
+    }
+    // A no-op while the card already shows that stage.
+    function updateEffect(card, cid) {
+      const rate = dailyRate(cid);
+      if (rate === null) return;
+      const stage = getFireStage(rate);
+      if (card.effectStage === stage) return;
+      if (fireSystem(card.rankBox, rate, gifAllowed.has(cid))) card.effectStage = stage;
+    }
+    // Returns the cards that just entered the top 105 (none for the cards
+    // built on load), for playEntry.
+    function renderGrid(top, now) {
+      const seen = new Set();
+      const entered = [];
+      top.forEach(c => {
+        let card = cards.get(c.cid);
+        if (!card) {
+          card = createCard(c, now);
+          cards.set(c.cid, card);
+          if (revealStarted && !loadingUi) entered.push(card);
+          boardEl.appendChild(card.el);
+        }
+        seen.add(c.cid);
+        setCardInfo(card, c);
+      });
+      for (const [cid, card] of cards) {
+        if (!seen.has(cid)) {
+          cards.delete(cid);
+          if (revealStarted && !loadingUi) leaveBoard(card.el);
+          else card.el.remove();
+        }
+      }
+      // Effects after the card set is final, so the GIF slots are handed
+      // out across exactly the cards on the board.
+      refreshGifAllowance();
+      for (const [cid, card] of cards) updateEffect(card, cid);
+      return entered;
+    }
+
+    // ----------------------------------------------------------------
+    // New entry: the cards below slide down to make room, then the new
+    // card slides into the gap.
+    // ----------------------------------------------------------------
+    const NEW_ENTRY_MS = 8000;
+    const MOVE_MS = 650;
+    const ENTRY_DELAY_MS = 250; // lets the room open up before the card lands
+    const moveAnims = new WeakMap(); // card el -> its running slide
+
+    // One column / one row step on the board, in the frame's own pixels
+    // (clientWidth/Height ignore the fitFrame scale).
+    function boardSteps() {
+      const cs = getComputedStyle(boardEl);
+      const w = boardEl.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      const h = boardEl.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+      const colGap = parseFloat(cs.columnGap) || 0;
+      const rowGap = parseFloat(cs.rowGap) || 0;
+      return { col: (w + colGap) / 6, row: (h + rowGap) / 21 };
+    }
+
+    // The card is already in its new cell; this animates it there from the
+    // old one. hold: created paused at the first frame, so the card keeps
+    // showing in its old spot until playEntry starts it.
+    function makeMove(m, steps, hold) {
+      const dx = (m.from[0] - m.to[0]) * steps.col;
+      const dy = (m.from[1] - m.to[1]) * steps.row;
+      if (!dx && !dy) return null;
+      // A step or two down the same column slides straight there. Wrapping
+      // to the next column, or jumping past the battle panel, would cut
+      // across the board -- that one drops out of the old cell and back in
+      // at the new one instead.
+      const near = m.from[0] === m.to[0] && Math.abs(m.from[1] - m.to[1]) <= 2;
+      const frames = near
+        ? [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }]
+        : [
+            { transform: `translate(${dx}px, ${dy}px)`, opacity: 1 },
+            { transform: `translate(${dx}px, ${dy + steps.row * 0.6}px)`, opacity: 0, offset: 0.45 },
+            { transform: `translate(0, ${-steps.row * 0.6}px)`, opacity: 0, offset: 0.55 },
+            { transform: 'none', opacity: 1 }
+          ];
+      const prev = moveAnims.get(m.el);
+      if (prev) prev.cancel();
+      const anim = m.el.animate(frames, {
+        duration: MOVE_MS,
+        easing: near ? 'cubic-bezier(0.22, 1, 0.36, 1)' : 'ease-in-out'
+      });
+      if (hold) anim.pause();
+      moveAnims.set(m.el, anim);
+      return anim;
+    }
+
+    // During an "Up Next" reveal the board is blurred, so it all waits
+    // (old spots held, new card hidden) and plays once the reveal is gone.
+    // Decided a frame later: the same poll may start a reveal after this.
+    function playEntry(entered, moves) {
+      entered.forEach(card => card.el.classList.add('is-waiting'));
+      const steps = boardSteps();
+      const anims = moves.map(m => makeMove(m, steps, true)).filter(Boolean);
+      const go = () => {
+        if (revealing) return void setTimeout(go, 200);
+        anims.forEach(a => { if (a.playState === 'paused') a.play(); });
+        setTimeout(() => {
+          entered.forEach(card => {
+            if (!card.el.isConnected) return;
+            card.el.classList.remove('is-waiting');
+            startNewEntry(card);
+          });
+        }, ENTRY_DELAY_MS);
+      };
+      requestAnimationFrame(go);
+    }
+    // Every entry gets the slide, frame and shine; the NEW tag is only for
+    // a channel that's actually new. An old channel climbing back in (or
+    // one whose creation date the server hasn't fetched yet) goes without.
+    const NEW_CHANNEL_MAX_AGE_MS = 2 * 365 * 24 * 60 * 60 * 1000;
+    function isNewChannel(created) {
+      const t = Date.parse(created);
+      return Number.isFinite(t) && Date.now() - t < NEW_CHANNEL_MAX_AGE_MS;
+    }
+    function startNewEntry(card) {
+      const el = card.el;
+      el.classList.add('is-new'); // stays on: its entry animation holds at the end
+      el.insertAdjacentHTML('beforeend', '<div class="new-fx"></div>' +
+        (isNewChannel(card.created) ? '<div class="new-tag">NEW</div>' : ''));
+      setTimeout(() => {
+        const fx = el.querySelectorAll('.new-fx, .new-tag');
+        fx.forEach(n => n.classList.add('is-fading'));
+        setTimeout(() => fx.forEach(n => n.remove()), 600);
+      }, NEW_ENTRY_MS);
+    }
+    function leaveBoard(el) {
+      el.classList.add('is-leaving');
+      let gone = false;
+      const done = () => {
+        if (gone) return;
+        gone = true;
+        el.remove();
+      };
+      el.addEventListener('animationend', e => { if (e.animationName === 'card-leave') done(); });
+      setTimeout(done, 1000); // in case animationend never fires
+    }
+    // moves (optional) collects each card that changes cell, for playEntry.
+    function placeCard(card, idx, moves) {
+      if (card.idx === idx) return;
+      const cell = cellFor(idx);
+      if (moves && card.idx >= 0) moves.push({ el: card.el, from: cellFor(card.idx), to: cell });
+      card.el.style.gridColumn = cell[0];
+      card.el.style.gridRow = cell[1];
+      card.rankText.textContent = String(idx + 1).padStart(2, '0');
+      card.idx = idx;
+    }
+    // Cards on screen keep their order and only move through swapIfPassed;
+    // this drops ones that left the top 100 and slots new ones in.
+    function layoutGrid(moves) {
+      const order = gridOrder.filter(cid => cards.has(cid));
+      const placed = new Set(order);
+      for (const cid of cards.keys()) {
+        if (placed.has(cid)) continue;
+        const subs = shown.get(cid).subs;
+        let at = order.findIndex(o => subs > shown.get(o).subs);
+        if (at === -1) at = order.length;
+        order.splice(at, 0, cid);
+      }
+      gridOrder = order;
+      gridOrder.forEach((cid, idx) => placeCard(cards.get(cid), idx, moves));
+    }
+    // When a displayed count passes the one right above it, the two trade
+    // places -- one step per update -- sliding past each other, the
+    // climber on top. Instant behind the loading screen.
+    function swapIfPassed(cid) {
+      const idx = gridOrder.indexOf(cid);
+      if (idx <= 0) return;
+      const above = gridOrder[idx - 1];
+      if (shown.get(cid).subs <= shown.get(above).subs) return;
+      gridOrder[idx - 1] = cid;
+      gridOrder[idx] = above;
+      const climber = cards.get(cid);
+      const moves = revealStarted && !loadingUi ? [] : null;
+      placeCard(climber, idx - 1, moves);
+      placeCard(cards.get(above), idx, moves);
+      if (moves) {
+        const steps = boardSteps();
+        moves.forEach(m => makeMove(m, steps, false));
+        climber.el.classList.add('is-climbing');
+        clearTimeout(climber.climbTimer);
+        climber.climbTimer = setTimeout(() => climber.el.classList.remove('is-climbing'), MOVE_MS);
+      }
+      if (cid === battle.upper || cid === battle.lower || above === battle.upper || above === battle.lower) updateBattleRanks();
+    }
+
+    // ----------------------------------------------------------------
+    // Growth per day (drives the rank effects), as scene_main
+    // ----------------------------------------------------------------
+    const GROWTH_API = '/api/public/fakecounts/';
+    const GROWTH_REFRESH_MS = 2 * 60 * 1000;
+    const GROWTH_NEW_CHECK_MS = 3000;
+    const growthRates = new Map(); // cid -> subs per day
+    function parseGrowth(json) {
+      if (!json || json.error === true || !Array.isArray(json.DataContents)) return null;
+      const params = json.DataContents.find(x => x && x.name === 'ChannelEstParams');
+      const v = params && params.value;
+      if (!v || !Number.isFinite(v.subGainMin) || !Number.isFinite(v.subGainMax)) return 0;
+      return (v.subGainMin + v.subGainMax) / 2;
+    }
+    function dailyRate(cid) {
+      const rate = growthRates.get(cid);
+      return typeof rate === 'number' ? rate : null;
+    }
+    const GROWTH_TIMEOUT_MS = 8000;
+    async function readGrowth(cid) {
+      // growthLoop awaits these one by one, so a request that never answers
+      // would stall every later channel's rate until the page reloaded.
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), GROWTH_TIMEOUT_MS);
+      try {
+        const res = await fetch(GROWTH_API + encodeURIComponent(cid), { cache: 'no-store', signal: ctrl.signal });
+        if (!res.ok) return;
+        const rate = parseGrowth(await res.json());
+        if (rate === null) return;
+        growthRates.set(cid, rate);
+        const card = cards.get(cid);
+        if (card) updateEffect(card, cid);
+      } catch (e) { /* keep the rate we had */ }
+      finally { clearTimeout(timer); }
+    }
+    async function growthLoop() {
+      let nextFullPass = 0;
+      while (true) {
+        const full = Date.now() >= nextFullPass;
+        const cids = Array.from(cards.keys()).filter(cid => full || !growthRates.has(cid));
+        for (const cid of cids) {
+          await readGrowth(cid);
+          await sleep(120);
+        }
+        if (full && cids.length) nextFullPass = Date.now() + GROWTH_REFRESH_MS;
+        await sleep(GROWTH_NEW_CHECK_MS);
+      }
+    }
+    function applyPerfConfig() {
+      $.getJSON('/perfConfig', function (cfg) {
+        const next = cfg.performanceMode === true;
+        if (next === perfMode) return;
+        perfMode = next;
+        for (const [cid, card] of cards) {
+          card.effectStage = null;
+          updateEffect(card, cid);
+        }
+      });
+    }
+
+    // ----------------------------------------------------------------
+    // Sub gap battle + next battles
+    // ----------------------------------------------------------------
+    // The battle is the pair of neighbours in the top 100 that would swap
+    // soonest at their measured speeds (rateByCid); NEXT BATTLE shows the
+    // two after it. Until speeds are measured (the first ~10s), it's the
+    // closest pair by gap.
+    let rateByCid = new Map(); // cid -> subs/hour
+    let lastBattleCheck = 0;
+    const battle = { upper: null, lower: null, etaEnd: null, since: 0 };
+    const battleBody = document.getElementById('battle-body');
+    function battleSide(id) {
+      const el = document.getElementById(id);
+      return {
+        img: el.querySelector('.b-avatar'),
+        rankEl: el.querySelector('.b-rank'),
+        nameEl: el.querySelector('.b-name'),
+        countEl: el.querySelector('.b-count'),
+        fit: COUNT_FIT.side,
+        odo: null,
+        lastSubs: null
+      };
+    }
+    const sideUpper = battleSide('b-upper');
+    const sideLower = battleSide('b-lower');
+    const gapTarget = { countEl: document.getElementById('b-gap'), fit: COUNT_FIT.gap, odo: null, lastSubs: null };
+    const etaEls = ['d', 'h', 'm', 's'].map(k => document.getElementById('eta-' + k));
+
+    function resetOdo(target, value) {
+      target.countEl.innerHTML = '<div class="odometer odometer-theme-minimal"></div>';
+      fitOdo(target.countEl.firstChild, value, target.fit);
+      target.odo = new Counter({ el: target.countEl.firstChild, value: value, duration: ODOMETER_ANIM_MS });
+      target.lastSubs = value;
+    }
+    function setOdo(target, value) {
+      if (!target.odo || target.lastSubs === value) return;
+      target.lastSubs = value;
+      fitOdo(target.countEl.firstChild, value, target.fit);
+      target.odo.update(value);
+    }
+    function closingPerHour(lower, upper) {
+      return (rateByCid.get(lower) || 0) - (rateByCid.get(upper) || 0);
+    }
+    // Every neighbouring pair, soonest swap first, then smallest gap.
+    function candidatePairs() {
+      const pairs = [];
+      for (let i = 0; i + 1 < gridOrder.length; i++) {
+        const upper = gridOrder[i];
+        const lower = gridOrder[i + 1];
+        const gap = displayedSubs(upper) - displayedSubs(lower);
+        if (gap <= 0) continue; // mid-swap
+        const closing = closingPerHour(lower, upper);
+        pairs.push({ upper: upper, lower: lower, gap: gap, eta: closing > 0 ? gap / closing : Infinity });
+      }
+      return pairs.sort((a, b) => a.eta - b.eta || a.gap - b.gap);
+    }
+    // soonest: the soonest-swapping pair right now, or undefined.
+    function battleIsOver(soonest, now) {
+      if (!battle.upper) return true;
+      const ui = gridOrder.indexOf(battle.upper);
+      if (ui < 0 || gridOrder[ui + 1] !== battle.lower) return true;
+      if (displayedSubs(battle.lower) >= displayedSubs(battle.upper)) return true;
+      if (!soonest || (soonest.upper === battle.upper && soonest.lower === battle.lower)) return false;
+      // A pair picked by gap alone (no speeds yet) gives way to a real one
+      // straight away.
+      if (battle.byGap) return true;
+      if (now - battle.since < BATTLE_MIN_MS) return false;
+      // Otherwise, after its minimum time: when it stopped closing in, or
+      // another pair would now swap in under half the time -- so NEXT
+      // BATTLE never lists one that's due before the battle on screen.
+      const closing = closingPerHour(battle.lower, battle.upper);
+      if (closing <= 0) return true;
+      const eta = (displayedSubs(battle.upper) - displayedSubs(battle.lower)) / closing;
+      return soonest.eta < eta * 0.5;
+    }
+    function refreshBattles(now) {
+      if (revealing) return;
+      const pairs = candidatePairs();
+      if (!pairs.length) return;
+      const closing = pairs.filter(p => Number.isFinite(p.eta));
+      if (battleIsOver(closing[0], now)) {
+        const pick = closing[0] || pairs.slice().sort((a, b) => a.gap - b.gap)[0];
+        const byGap = !closing.length;
+        if (pick.upper !== battle.upper || pick.lower !== battle.lower) {
+          if (!byGap) {
+            // Not over the loading screen -- the next check picks it up.
+            if (loadingUi) return;
+            // A real new battle gets the "Up Next" + VS card first (like
+            // scene_main); NEXT BATTLE is redone on the check after it.
+            runReveal(pick, function () {
+              setBattlePair(pick, Date.now());
+              battle.byGap = false;
+            });
+            return;
+          }
+          // A gap-only placeholder (speeds not measured yet) just goes in.
+          setBattlePair(pick, now);
+        }
+        battle.byGap = byGap;
+      }
+      // The next two, not sharing a channel with the battle or each other.
+      const used = new Set([battle.upper, battle.lower]);
+      const next = [];
+      for (const p of pairs) {
+        if (next.length === 2) break;
+        if (used.has(p.upper) || used.has(p.lower)) continue;
+        next.push(p);
+        used.add(p.upper);
+        used.add(p.lower);
+      }
+      renderNextBattles(next);
+    }
+
+    // Fades the body out, swaps in the new pair, fades back in.
+    function setBattlePair(pair, now) {
+      const first = !battle.upper;
+      battle.upper = pair.upper;
+      battle.lower = pair.lower;
+      battle.etaEnd = null;
+      battle.since = now;
+      const fill = () => {
+        [[sideUpper, pair.upper], [sideLower, pair.lower]].forEach(([side, cid]) => {
+          const c = lastByCid.get(cid) || {};
+          side.nameEl.textContent = c.cname || '';
+          setAvatar(side.img, cid, c.cimage, 200);
+          resetOdo(side, displayedSubs(cid));
+        });
+        resetOdo(gapTarget, Math.abs(displayedSubs(pair.upper) - displayedSubs(pair.lower)));
+        updateBattleRanks();
+        updateBattle(Date.now());
+        battleBody.classList.remove('is-swapping');
+      };
+      if (first) return fill();
+      battleBody.classList.add('is-swapping');
+      setTimeout(fill, BATTLE_FADE_MS);
+    }
+    function updateBattleRanks() {
+      [[sideUpper, battle.upper], [sideLower, battle.lower]].forEach(([side, cid]) => {
+        const idx = gridOrder.indexOf(cid);
+        const label = idx >= 0 ? '#' + (idx + 1) : '';
+        if (side.rankEl.textContent !== label) side.rankEl.textContent = label;
+      });
+    }
+    function updateBattleCounts() {
+      if (!battle.upper) return;
+      const u = displayedSubs(battle.upper);
+      const l = displayedSubs(battle.lower);
+      setOdo(sideUpper, u);
+      setOdo(sideLower, l);
+      setOdo(gapTarget, Math.abs(u - l));
+    }
+    // Fire behind each battle side: the channel's rank-box fire stage, by
+    // its "+X/day" rate. Only the real fires (orange and up) and the loss
+    // streaks -- the snowflakes and the bar stages leave its side plain.
+    // Off in Performance mode.
+    const battleFireEls = [document.getElementById('b-fire-upper'), document.getElementById('b-fire-lower')];
+    function battleFireSrc(cid) {
+      if (perfMode || !cid) return '';
+      const rate = dailyRate(cid);
+      if (rate === null) return '';
+      const stage = getFireStage(rate);
+      if (!stageIsGif(stage)) return '';
+      if (stage !== lossStage && stage.threshold <= staticFallbackStage.threshold) return '';
+      return stage.src;
+    }
+    function updateBattleFires() {
+      [battle.upper, battle.lower].forEach((cid, i) => {
+        const img = battleFireEls[i];
+        const src = battleFireSrc(cid);
+        if ((img.dataset.src || '') === src) return;
+        img.dataset.src = src;
+        clearTimeout(img._offTimer);
+        if (src) {
+          img.src = src;
+          img.classList.add('is-on');
+        } else {
+          img.classList.remove('is-on');
+          // Drop the GIF once it's faded, so a hidden one stops decoding.
+          img._offTimer = setTimeout(() => {
+            if (!img.dataset.src) img.removeAttribute('src');
+          }, 600);
+        }
+      });
+    }
+    function updateBattle(now) {
+      if (!battle.upper) return;
+      updateBattleCounts();
+      updateBattleFires();
+      const gap = displayedSubs(battle.upper) - displayedSubs(battle.lower);
+      const closing = closingPerHour(battle.lower, battle.upper);
+      if (closing <= 0 || gap <= 0) {
+        battle.etaEnd = null;
+      } else {
+        const end = now + gap / closing * 3600000;
+        if (battle.etaEnd === null || Math.abs(end - battle.etaEnd) > ETA_JITTER_MS) battle.etaEnd = end;
+      }
+      renderEta();
+    }
+    function renderEta() {
+      if (battle.etaEnd === null) {
+        etaEls.forEach(el => { if (el.textContent !== '--') el.textContent = '--'; });
+        return;
+      }
+      const sec = Math.max(0, Math.floor((battle.etaEnd - Date.now()) / 1000));
+      const parts = [Math.min(Math.floor(sec / 86400), 99), Math.floor(sec / 3600) % 24, Math.floor(sec / 60) % 60, sec % 60];
+      // Usually only the seconds box changes; the other three aren't rewritten.
+      parts.forEach((v, i) => {
+        const text = String(v).padStart(2, '0');
+        if (etaEls[i].textContent !== text) etaEls[i].textContent = text;
+      });
+    }
+
+    // "IN 45 MINUTES" / "IN 3 HOURS" / "IN 2 DAYS" / "IN 4 MONTHS" /
+    // "IN 2 YEARS". Each unit hands over to the next once it would reach
+    // 2 of the bigger one (48 hours -> days, 60 days -> months, 24 months
+    // -> years); a month counts as 30 days, a year as 365.
+    function etaText(hours) {
+      if (!Number.isFinite(hours)) return 'NOT CLOSING IN';
+      const unit = (n, one, many) => 'IN ' + n + ' ' + (n === 1 ? one : many);
+      const min = Math.max(1, Math.ceil(hours * 60));
+      if (min < 60) return unit(min, 'MINUTE', 'MINUTES');
+      const h = Math.round(hours);
+      if (h < 48) return unit(h, 'HOUR', 'HOURS');
+      const days = Math.round(hours / 24);
+      if (days < 60) return unit(days, 'DAY', 'DAYS');
+      const months = Math.round(hours / (24 * 30));
+      if (months < 24) return unit(months, 'MONTH', 'MONTHS');
+      return unit(Math.round(hours / (24 * 365)), 'YEAR', 'YEARS');
+    }
+
+    const nbList = document.getElementById('nb-list');
+    let nbKey = '';
+    function nbItemHtml(p) {
+      const side = (cid) => {
+        const idx = gridOrder.indexOf(cid);
+        return '<div class="nb-side"><img class="nb-avatar" alt="" referrerpolicy="no-referrer" data-cid="' + cid + '">' +
+          '<span class="nb-rank">#' + (idx + 1) + '</span></div>';
+      };
+      const name = cid => escapeHtml(((lastByCid.get(cid) || {}).cname || ''));
+      return side(p.upper) +
+        '<div class="nb-mid"><div class="nb-names"><span>' + name(p.upper) + '</span><span>VS</span><span>' + name(p.lower) + '</span></div>' +
+        '<div class="nb-eta">' + etaText(p.eta) + '</div></div>' +
+        side(p.lower);
+    }
+    // Rebuilt only when the pairs, their ranks or their ETA text change,
+    // with a fade when the pairs themselves change.
+    function renderNextBattles(next) {
+      const items = Array.from(nbList.children);
+      const key = next.map(p => p.upper + '/' + p.lower).join('|');
+      const html = next.map(nbItemHtml);
+      const fill = () => {
+        items.forEach((item, i) => {
+          const p = next[i];
+          item.classList.toggle('is-empty', !p);
+          if (!p) {
+            if (item.innerHTML) item.innerHTML = '';
+            return;
+          }
+          if (item.dataset.html === html[i]) return;
+          item.dataset.html = html[i];
+          item.innerHTML = html[i];
+          item.querySelectorAll('img').forEach(img => {
+            const c = lastByCid.get(img.dataset.cid) || {};
+            setAvatar(img, img.dataset.cid, c.cimage, 120);
+          });
+        });
+        nbList.classList.remove('is-swapping');
+      };
+      if (key === nbKey) return fill();
+      const first = nbKey === '';
+      nbKey = key;
+      if (first) return fill();
+      nbList.classList.add('is-swapping');
+      setTimeout(fill, BATTLE_FADE_MS);
+    }
+
+    // ----------------------------------------------------------------
+    // New battle reveal (scene_main's runReveal)
+    // ----------------------------------------------------------------
+    // Dims the board, shows "UP NEXT", morphs into the VS card with both
+    // channels, then fades out and calls onDone, which brings the pair in.
+    const UP_NEXT_PHASE_MS = 1200;
+    // Long enough for the ring to land on the card (~2s) and sit there a
+    // while before the card fades and the ring moves to the battle box.
+    const VS_CARD_PHASE_MS = 3800;
+    const RING_MOVE_MS = 1200; // .vs-ring-fly.on-battle move (--ring-move)
+    const RING_HOLD_MS = 900;  // on the battle box before fading
+    const RING_FADE_MS = 500;  // .vs-ring-fly.on-battle.fading
+    let revealing = false;
+    let ringTimers = [];
+
+    // Frame-pixel box of el (layout position, so the frame's fit scale and
+    // the card's own scale-in transform don't throw it off).
+    function frameBox(el) {
+      let left = 0, top = 0;
+      for (let n = el; n && n !== frameEl; n = n.offsetParent) {
+        left += n.offsetLeft;
+        top += n.offsetTop;
+      }
+      return { left: left, top: top, width: el.offsetWidth, height: el.offsetHeight };
+    }
+    function placeRing(ring, box) {
+      ring.style.left = box.left + 'px';
+      ring.style.top = box.top + 'px';
+      ring.style.width = box.width + 'px';
+      ring.style.height = box.height + 'px';
+    }
+    function clearRing() {
+      ringTimers.forEach(clearTimeout);
+      ringTimers = [];
+      const ring = document.getElementById('vs-ring-fly');
+      ring.className = 'vs-ring-fly';
+      ring.offsetWidth; // commit the reset so the next slam restarts
+    }
+    // Ring onto the VS card. The card is centered in the frame by
+    // .reveal-stage (its translate isn't in offsetLeft/Top), so its box is
+    // worked out from the frame's middle.
+    function slamRing(vsCard) {
+      clearRing();
+      const ring = document.getElementById('vs-ring-fly');
+      const w = vsCard.offsetWidth, h = vsCard.offsetHeight;
+      placeRing(ring, {
+        left: (frameEl.offsetWidth - w) / 2,
+        top: (frameEl.offsetHeight - h) / 2,
+        width: w,
+        height: h
+      });
+      ring.classList.add('slam');
+    }
+    // Card's fading: ring slides onto the battle box, holds, fades out.
+    function moveRingToBattle() {
+      const ring = document.getElementById('vs-ring-fly');
+      ring.classList.replace('slam', 'landed');
+      ring.offsetWidth; // commit the landed state so the move transitions from it
+      ring.classList.add('on-battle');
+      placeRing(ring, frameBox(document.querySelector('.battle')));
+      ringTimers.push(setTimeout(() => {
+        ring.classList.add('fading');
+        ringTimers.push(setTimeout(clearRing, RING_FADE_MS));
+      }, RING_MOVE_MS + RING_HOLD_MS));
+    }
+
+    function runReveal(pair, onDone) {
+      revealing = true;
+      const backdrop = document.getElementById('reveal-backdrop');
+      const upNext = document.getElementById('up-next');
+      const vsCard = document.getElementById('vs-card');
+      clearRing(); // one still on the last battle box goes now
+      backdrop.classList.add('visible');
+      boardEl.classList.add('is-revealing');
+      upNext.classList.add('visible');
+      setTimeout(function () {
+        upNext.classList.remove('visible');
+        [[1, pair.upper], [2, pair.lower]].forEach(([n, cid]) => {
+          const c = lastByCid.get(cid) || {};
+          const idx = gridOrder.indexOf(cid);
+          setAvatar(document.getElementById('vs-avatar-' + n), cid, c.cimage, 300);
+          document.getElementById('vs-rank-' + n).textContent = idx >= 0 ? '#' + (idx + 1) : '';
+          document.getElementById('vs-name-text-' + n).textContent = c.cname || '';
+        });
+        vsCard.classList.add('visible');
+        slamRing(vsCard);
+        setTimeout(function () {
+          vsCard.classList.remove('visible');
+          moveRingToBattle();
+          backdrop.classList.remove('visible');
+          boardEl.classList.remove('is-revealing');
+          revealing = false;
+          onDone();
+        }, VS_CARD_PHASE_MS);
+      }, UP_NEXT_PHASE_MS);
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    // ----------------------------------------------------------------
+    // Live stream stats (same mixerno API as scene_main)
+    // ----------------------------------------------------------------
+    const ssWatching = document.getElementById('ss-watching');
+    const ssLikes = document.getElementById('ss-likes');
+    const ssViews = document.getElementById('ss-views');
+    function setText(el, text) {
+      if (el.textContent !== text) el.textContent = text;
+    }
+    let streamStatsBusy = false;
+    function updateStreamStats() {
+      if (streamStatsBusy) return; // a slow poll must not pile up
+      streamStatsBusy = true;
+      fetch('https://mixerno.space/api/youtube-stream-counter/user/' + STREAM_ID, { cache: 'no-store' })
+        .then(r => {
+          // An error page used to fall through to the count lookup below,
+          // which turned every missing field into 0.
+          if (!r.ok) throw new Error('stream stats HTTP ' + r.status);
+          return r.json();
+        })
+        .then(data => {
+          // A key the API doesn't send is skipped (the stat keeps its last
+          // number) instead of being displayed as 0.
+          const counts = (data && Array.isArray(data.counts)) ? data.counts : [];
+          const targets = { viewers: ssWatching, likes: ssLikes, views: ssViews };
+          for (const key of Object.keys(targets)) {
+            const item = counts.find(c => c.value === key);
+            const value = item ? Number(item.count) : NaN;
+            if (Number.isFinite(value)) setText(targets[key], value.toLocaleString('en-US'));
+          }
+        })
+        .catch(() => { /* API blip -- keep the last numbers */ })
+        .finally(() => { streamStatsBusy = false; });
+    }
+
+    // ----------------------------------------------------------------
+    // Loading screen (same sequence as scene_main / fysc3_testing)
+    // ----------------------------------------------------------------
+    let revealStarted = false;
+    let loadingUi = null;
+
+    function showLoading() {
+      const bg = $('<div class="loading-background"></div>');
+      const spinnerWrapper = $('<div class="pop-wrapper"></div>').append(
+        '<svg class="material-spinner" viewBox="0 0 50 50" width="150" height="150"><circle class="material-spinner-circle" cx="25" cy="25" r="20"></circle></svg>'
+      );
+      const watermarkWrapper = $('<div class="pop-wrapper"></div>').append(
+        '<img src="/themes/watermark.png" style="width: 200px; margin-top: 20px;">'
+      );
+      const box = $('<div id="loading-box"></div>').append(spinnerWrapper, watermarkWrapper);
+      $(frameEl).append(bg, box);
+      boardEl.classList.add('is-loading');
+      loadingUi = { bg: bg, box: box, spinnerWrapper: spinnerWrapper, watermarkWrapper: watermarkWrapper };
+    }
+
+    // Fades the cards in one at a time, 50ms apart, in rank order, with
+    // fysc3's flicker (0.3 / 0.2 / 0.15 / 0.55 / 0.35 / 0.6 / 1).
+    const CARD_FLICKER_STEPS = [[0.3, 300], [0.2, 300], [0.15, 300], [0.55, 500], [0.35, 300], [0.6, 300], [1, 900]];
+    const CARD_FLICKER_MS = CARD_FLICKER_STEPS.reduce((acc, s) => acc + s[1], 0);
+    const CARD_FLICKER_FRAMES = (function () {
+      const frames = [{ opacity: 0, offset: 0 }];
+      let t = 0;
+      CARD_FLICKER_STEPS.forEach(([opacity, ms]) => {
+        t += ms;
+        frames.push({ opacity: opacity, offset: t / CARD_FLICKER_MS });
+      });
+      return frames;
+    })();
+
+    // Without animation: none, dropping is-pending would start the
+    // default card-in fade and blink the card back to 0 once more.
+    function showRevealed(el) {
+      if (!el.classList.contains('is-pending')) return;
+      el.style.animation = 'none';
+      el.classList.remove('is-pending');
+    }
+
+    async function revealCards() {
+      revealStarted = true;
+      const done = [];
+      for (const cid of gridOrder.slice()) {
+        const card = cards.get(cid);
+        if (!card) continue;
+        // fill: forwards holds opacity 1 until is-pending is gone, so
+        // there's no blink back to 0 between the two.
+        const anim = card.el.animate(CARD_FLICKER_FRAMES, { duration: CARD_FLICKER_MS, fill: 'forwards' });
+        done.push(anim.finished.catch(() => {}).then(() => showRevealed(card.el)).then(() => anim.cancel()));
+        await sleep(50);
+      }
+      // Any card the loop above didn't reach (a card still mid-flicker is
+      // unaffected -- its own animation keeps control of its opacity).
+      for (const card of cards.values()) showRevealed(card.el);
+      // Wait for every card's own fade-in to really finish, not a guess.
+      await Promise.all(done);
+      finishLoading();
+    }
+
+    function finishLoading() {
+      const ui = loadingUi;
+      if (!ui) return;
+      loadingUi = null;
+      boardEl.classList.remove('is-loading');
+      ui.bg.animate({ opacity: 0 }, 500, function () {
+        $(this).fadeOut(500, function () { $(this).remove(); });
+      });
+      ui.watermarkWrapper.addClass('pop-out');
+      ui.spinnerWrapper.addClass('pop-out');
+
+      setTimeout(function () {
+        ui.watermarkWrapper.remove();
+        ui.spinnerWrapper.remove();
+        const successText = $(
+          '<div class="success-text">' +
+            '<svg class="success-checkmark" viewBox="0 0 52 52">' +
+              '<circle class="success-checkmark-circle" cx="26" cy="26" r="25" fill="none"/>' +
+              '<path class="success-checkmark-check" fill="none" d="M14.1 27.2l7.1 7.2 16.7-16.8"/>' +
+            '</svg>' +
+            '<div>Loaded successfully.</div>' +
+          '</div>'
+        );
+        ui.box.append(successText);
+        setTimeout(function () {
+          successText.addClass('fade-out');
+          setTimeout(function () { ui.box.remove(); }, 500);
+        }, 3000);
+      }, 500); // matches the pop-down animation
+    }
+
+    // ----------------------------------------------------------------
+    // Polling
+    // ----------------------------------------------------------------
+    let polling = false;
+    // This request owns `polling` (reset in .always), so it needs a timeout:
+    // jQuery's default is none, and one request that never answers would
+    // stop every later poll.
+    const POLL_TIMEOUT_MS = 10000;
+    function poll() {
+      if (polling) return;
+      polling = true;
+      // The server's /refresh reloads the board (it acknowledges per
+      // CLIENT_ID, so the reload doesn't loop).
+      $.getJSON('/checkForRefresh?clientId=' + encodeURIComponent(CLIENT_ID), function (d) {
+        if (d && d.isRefreshing === true) location.reload();
+      });
+      $.ajax({ url: API_URL, dataType: 'json', timeout: POLL_TIMEOUT_MS }).done(function (d) {
+        if (!Array.isArray(d)) return;
+        const now = Date.now();
+        // d is freshly parsed every poll, so subs goes straight onto its
+        // objects instead of copying every channel each time.
+        const list = d.filter(c => c && c.cid && !EXCLUDED.has(c.cname));
+        list.forEach(c => { c.subs = Math.round(c.subscriberCountRealEst) || 0; });
+        list.sort((a, b) => b.subs - a.subs);
+        const byCid = new Map();
+        list.forEach(c => {
+          byCid.set(c.cid, c);
+          recordSample(c.cid, c.subs, now);
+        });
+        lastByCid = byCid;
+        for (const cid of history.keys()) {
+          if (!byCid.has(cid)) history.delete(cid);
+        }
+        const top = list.slice(0, TOP_N);
+        rateByCid = new Map();
+        top.forEach(c => {
+          const rate = hourlyRate(c.cid, c.subs, now);
+          if (rate !== null) rateByCid.set(c.cid, rate);
+        });
+
+        const entered = renderGrid(top, now);
+        pruneShown();
+        for (const cid of shown.keys()) {
+          const c = byCid.get(cid);
+          if (c) applyRealCount(c, now);
+        }
+        const moves = entered.length ? [] : null;
+        layoutGrid(moves);
+        if (entered.length) playEntry(entered, moves);
+        if (!battle.upper || now - lastBattleCheck >= BATTLE_CHECK_MS) {
+          lastBattleCheck = now;
+          refreshBattles(now);
+        }
+        updateBattle(now);
+        if (!revealStarted && gridOrder.length) revealCards();
+      }).always(function () {
+        polling = false;
+      });
+    }
+
+    // ----------------------------------------------------------------
+    // Fit the 1920x1080 frame to the window
+    // ----------------------------------------------------------------
+    const frameEl = document.getElementById('frame');
+    function fitFrame() {
+      const scale = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+      frameEl.style.transform = 'scale(' + scale + ')';
+    }
+
+    // Rebuilds every counter on the board in the current Counter mode, at
+    // the number it's showing now.
+    function rebuildCounters() {
+      for (const card of cards.values()) {
+        const el = document.createElement('div');
+        el.className = 'odometer odometer-theme-minimal';
+        card.odoEl.replaceWith(el);
+        card.odoEl = el;
+        fitOdo(el, card.lastSubs, COUNT_FIT.card);
+        card.odo = new Counter({ el: el, value: card.lastSubs, duration: ODOMETER_ANIM_MS });
+      }
+      [sideUpper, sideLower, gapTarget].forEach(t => {
+        if (t.odo) resetOdo(t, t.lastSubs);
+      });
+    }
+
+    // A pill at the top of the frame for a few seconds, saying which
+    // counter mode an O press landed on (or why NumberFlow couldn't).
+    let counterNoticeEl = null;
+    let counterNoticeTimer = null;
+    function showCounterNotice(text) {
+      if (!counterNoticeEl) {
+        counterNoticeEl = document.createElement('div');
+        counterNoticeEl.style.cssText = 'position:absolute;top:24px;left:50%;transform:translateX(-50%);z-index:100;' +
+          'padding:8px 18px;border-radius:999px;background:rgba(0,0,0,0.82);color:#fff;font:600 20px Roboto,sans-serif;' +
+          'white-space:nowrap;pointer-events:none;opacity:0;transition:opacity 0.3s ease;';
+        frameEl.appendChild(counterNoticeEl);
+      }
+      counterNoticeEl.textContent = text;
+      counterNoticeEl.style.opacity = '1';
+      clearTimeout(counterNoticeTimer);
+      counterNoticeTimer = setTimeout(() => { counterNoticeEl.style.opacity = '0'; }, 3500);
+    }
+
+    // O flips between the two counter modes and remembers it (a ?counter=
+    // URL still wins on the next load). In OBS: right-click the source >
+    // Interact, press O. Presses during a switch are ignored.
+    const COUNTER_FADE_MS = 400;
+    let counterSwapping = false;
+    async function switchCounterMode() {
+      if (counterSwapping) return;
+      counterSwapping = true;
+      const next = counterMode === 'numberflow' ? 'odometer' : 'numberflow';
+      const nextClass = next === 'numberflow' && await loadNumberFlow() ? NumberFlowCounter : Odometer;
+      // NumberFlow unavailable here: say why, and don't save "numberflow"
+      // while odo.js is what's actually running.
+      if (next === 'numberflow' && nextClass !== NumberFlowCounter) {
+        showCounterNotice('NumberFlow unavailable: ' + numberFlowProblem + ' -- staying on odo.js');
+        counterSwapping = false;
+        return;
+      }
+      counterMode = next;
+      try { localStorage.setItem(COUNTER_MODE_KEY, next); } catch (e) {}
+      showCounterNotice(next === 'numberflow' ? 'Counters: NumberFlow' : 'Counters: odo.js');
+      if (nextClass === Counter) {
+        counterSwapping = false;
+        return;
+      }
+      frameEl.classList.add('counter-swapping');
+      setTimeout(() => {
+        Counter = nextClass;
+        rebuildCounters();
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          frameEl.classList.remove('counter-swapping');
+          setTimeout(() => { counterSwapping = false; }, COUNTER_FADE_MS);
+        }));
+      }, COUNTER_FADE_MS);
+    }
+
+    window.onload = async () => {
+      // The counter mode is settled before any counter is made.
+      if (counterMode === 'numberflow') {
+        if (await loadNumberFlow()) {
+          Counter = NumberFlowCounter;
+        } else {
+          console.warn('[counters] NumberFlow unavailable: ' + numberFlowProblem + ' -- using odo.js');
+          counterMode = 'odometer'; // so O tries NumberFlow again (and says why if it still can't)
+        }
+      }
+      fitFrame();
+      window.addEventListener('resize', fitFrame);
+      window.addEventListener('keydown', e => {
+        if (e.key === 'o' || e.key === 'O') switchCounterMode();
+      });
+      showLoading();
+      poll();
+      setInterval(poll, POLL_MS);
+      updateStreamStats();
+      setInterval(updateStreamStats, 5000);
+      applyPerfConfig();
+      setInterval(applyPerfConfig, 30 * 1000);
+      growthLoop();
+      // ETA countdown seconds.
+      setInterval(renderEta, 1000);
+    };
+  </script>
+</body>
+</html>

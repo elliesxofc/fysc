@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <link rel="manifest" href="/lcme.webmanifest">
+  <title>LilianaAssets - #51 Chart</title>
+  <link rel="icon" type="image/png" href="https://www.banner.yt/UC6SnTw5Tr3b6IoJhwNsQdvg/avatar" />
+  <link href="https://fonts.googleapis.com/css2?family=Arimo:ital,wght@0,400..700;1,400..700&family=Roboto:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
+
+  <style>
+    #cimage {
+      display: flex;
+    }
+    .grid-container {
+      display: inline-grid;
+      grid-auto-columns: 383px;
+      gap: 5px 5px;
+    }
+    /* Material Design style circular progress spinner: continuous
+       rotation, plus the arc itself grows/shrinks and its color cycles
+       (the same visual language as Google's own spinner). */
+    .material-spinner {
+      display: block;
+      margin: 0 auto 20px;
+      animation: material-rotate 1.6s linear infinite;
+    }
+    .material-spinner-circle {
+      fill: none;
+      stroke-width: 5;
+      stroke-linecap: round;
+      transform-origin: center;
+      animation: material-dash 1.6s ease-in-out infinite, material-color 6.4s linear infinite;
+    }
+    @keyframes material-rotate {
+      100% { transform: rotate(360deg); }
+    }
+    @keyframes material-dash {
+      0%   { stroke-dasharray: 1, 200; stroke-dashoffset: 0; }
+      50%  { stroke-dasharray: 110, 200; stroke-dashoffset: -35; }
+      100% { stroke-dasharray: 110, 200; stroke-dashoffset: -170; }
+    }
+    @keyframes material-color {
+      0%, 100% { stroke: #ffc7f5; }
+      33%      { stroke: #ff2fb0; }
+      66%      { stroke: #c400ff; }
+    }
+    /* Wraps the spinner (and the watermark) so their pop-down transform
+       doesn't fight with the spinner's own rotate animation. */
+    .pop-wrapper.pop-out {
+      animation: popDown 0.5s ease forwards;
+    }
+    @keyframes popDown {
+      0%   { transform: scale(1); opacity: 1; }
+      35%  { transform: scale(1.15); opacity: 1; }
+      100% { transform: translateY(70px) scale(0); opacity: 0; }
+    }
+    .success-text {
+      color: #ffffff;
+      font-family: Arimo, sans-serif;
+      font-size: 28px;
+      font-weight: bold;
+      text-align: center;
+      opacity: 0;
+      transform: scale(0.5);
+      animation: successPopIn 0.4s ease forwards;
+    }
+    .success-text.fade-out {
+      animation: successFadeOut 0.5s ease forwards;
+    }
+    @keyframes successPopIn {
+      0%   { opacity: 0; transform: scale(0.5); }
+      60%  { opacity: 1; transform: scale(1.1); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    @keyframes successFadeOut {
+      from { opacity: 1; transform: scale(1); }
+      to   { opacity: 0; transform: scale(0.85); }
+    }
+    .loading-background {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-color: rgba(0, 0, 0, 0.85);
+      z-index: 9999;
+      opacity: 0.6;
+      transition: opacity 0.5s ease-out;
+    }
+    .odometer {
+      will-change: transform;
+      transform: translateZ(0);
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: 'tnum';
+      display: inline-block;
+      width: 250px;
+      text-align: left;
+      line-height: 1;
+      overflow: hidden;
+      vertical-align: middle;
+    }
+    .odometer .odometer-digit {
+      display: inline-block;
+      vertical-align: middle;
+      width: 0.6em;
+    }
+    .odometer .odometer-formatting-mark {
+      display: inline-block;
+      vertical-align: middle;
+    }
+  </style>
+  <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css"
+        integrity="sha384-JcKb8q3iqJ61gNV9KGb8thSsNjpSL0n8PARn9HuZOnIxN0hoP+VmmDGMN5t9UJ0Z" crossorigin="anonymous">
+  <script src="https://gnzzy7.github.io/assets/odo.js"></script>
+  <link rel="stylesheet" href="themes/colored_2.css">
+  <title>livecounts.me - The best site for estimated counters!</title>
+
+  <script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
+
+</head>
+<body>
+
+  <div class="grid-container" id="channels"></div>
+
+  <script type="text/javascript">
+    const excluded = ['RyanTheYT', 'YouTube Movies', 'Gaming', 'Music', 'Jarold', 'Orestas', 'Alex YT'];
+    const RANK_INDEX = 50; // zero-based -> rank 51
+    var topEntry = null;
+
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    // Reads a CSS time custom property (e.g. "1s" or "500ms") and returns it
+    // in milliseconds. Falls back to fallbackMs if the variable is missing.
+    function getCssTimeVariable(varName, fallbackMs) {
+      const raw = getComputedStyle(document.body).getPropertyValue(varName).trim();
+      if (!raw) return fallbackMs;
+      if (raw.endsWith('ms')) return parseFloat(raw);
+      if (raw.endsWith('s')) return parseFloat(raw) * 1000;
+      return parseFloat(raw) || fallbackMs;
+    }
+
+    // Pulled live from --odoSpeed in colored_2.css, so the highlight bar's
+    // fade duration always matches however fast the digit roll is set to
+    // there.
+    const ODOMETER_ANIM_MS = getCssTimeVariable('--odoSpeed', 1000);
+
+    function highlightElement(color, element, duration) {
+      const background = $('<div class="rounded"></div>');
+      background.css({
+        'background-color': color,
+        'position': 'relative',
+        'top': '-88px',
+        'height': '83px',
+        'width': '383px',
+        'padding': '0px',
+        'float': 'left',
+        'opacity': 0
+      });
+      background.appendTo(element);
+      background.animate({ opacity: 0.1 }, duration * 0.15, function () {
+        background.animate({ opacity: 0 }, duration * 0.85, function () {
+          background.remove();
+        });
+      });
+      return true;
+    }
+
+    function safeRequireJSON(url, onSuccess) {
+      $.getJSON(url).done(onSuccess).fail(function (jqxhr, status, err) {
+        console.warn('Request failed for', url, status, err);
+      });
+    }
+
+    function editEntry(cid, count) {
+      if (!topEntry || topEntry.cid !== cid) return;
+      if (topEntry.lastSubs === count) return;
+      topEntry.odo.update(count);
+      highlightElement('#f7f7f7', $('#hola-' + cid), ODOMETER_ANIM_MS);
+      topEntry.lastSubs = count;
+    }
+
+    function updatet() {
+      var currhour = new Date().getHours();
+      if (typeof Hour !== "undefined" && Hour != currhour) {
+        window.location.reload();
+      }
+      safeRequireJSON('/checkForRefresh', function (d) {
+        if (d.isRefreshing === true) {
+          window.location.reload();
+        }
+      });
+      safeRequireJSON('/top50_youtube_hexzd/live?akey=fysc-local-key&skey=fysc-local-secret', function (d) {
+        var user = d[RANK_INDEX];
+        if (user && excluded.indexOf(user.cname) === -1 && topEntry && topEntry.cid === user.cid) {
+          editEntry(user.cid, Math.round(user.subscriberCountRealEst));
+        }
+      });
+    }
+
+    function loadChans() {
+      var loadingBg = $('<div class="loading-background"></div>');
+      var spinner = $('<svg class="material-spinner" viewBox="0 0 50 50" width="150" height="150"><circle class="material-spinner-circle" cx="25" cy="25" r="20"></circle></svg>');
+      var spinnerWrapper = $('<div class="pop-wrapper"></div>').append(spinner);
+      var watermark = $('<img src="/watermark.jpg" style="width: 200px; margin-top: 20px; opacity: 1;">');
+      var watermarkWrapper = $('<div class="pop-wrapper"></div>').append(watermark);
+      var zmStatsElement = $('<div id="zm-stats" style="color: white; font-family: Gotham, sans-serif; text-shadow: -1px -1px 0 black, 1px -1px 0 black, -1px 1px 0 black, 1px 1px 0 black;"></div>');
+
+      zmStatsElement.append(spinnerWrapper).append(watermarkWrapper);
+      $('body').append(loadingBg).append(zmStatsElement);
+
+      zmStatsElement.css({
+        'opacity': '100',
+        'position': 'absolute',
+        'top': '40%',
+        'left': '50%',
+        'transform': 'translate(-50%, -50%)',
+        'z-index': '10000'
+      });
+
+      safeRequireJSON('/top50_youtube_hexzd/live?akey=fysc-local-key&skey=fysc-local-secret', function (d) {
+        d.sort((a, b) =>
+          Math.round(b.subscriberCountRealEst) - Math.round(a.subscriberCountRealEst)
+        );
+        var user = d[RANK_INDEX];
+
+        (async function () {
+          if (user && excluded.indexOf(user.cname) === -1) {
+            $("#channels").append('<div style="height:83px;width:383px;background:hsl(246 0% 13.5%);border: 2px solid white;display:flex;align-items:center;" id="hola-' + user.cid + '" class="rounded channel-item"><div style="padding:10px;"><div id="rankinginfobox-' + user.cid + '" style="height:75px;width:35px;background-color:transparent;border-radius:4px;display:flex;align-items:center;justify-content:center;"><h4 id="rankinginfotext-' + user.cid + '" style="color:white;margin:0;font-family:Roboto;font-weight:bold;">51</h4></div></div><div class="chan" id="' + user.cid + '" style="display:flex;align-items:center;flex:1;"><div id="img' + user.cid + '"><img class="rounded" id="cimage" src="' + user.cimage + '" style="display:block;" width="76" height="76"/></div><div style="margin-left:10px;flex:1;display:flex;flex-direction:column;justify-content:center;"><h5 class="card-title" id="cname-' + user.cid + '" style="font-family:Arimo;font-weight:lighter;font-size:17px;margin:0 0 5px 0;color:white;">' + user.cname.substring(0, 21) + '</h5><div class="odometer odometer-theme-minimal" id="odo-' + user.cid + '" style="font-size:28.0px;color:white;">0</div></div></div>');
+
+            var el = document.getElementById('odo-' + user.cid);
+            topEntry = {
+              cid: user.cid,
+              lastSubs: Math.round(user.subscriberCountRealEst),
+              odo: new Odometer({
+                el: el,
+                value: user.subscriberCountRealEst,
+                duration: ODOMETER_ANIM_MS
+              })
+            };
+
+            // Same staged fade-in as fysc3.html, just for the single card.
+            await new Promise(resolve => {
+              $('#hola-' + user.cid).css('opacity', '0').show().animate({ opacity: '0.3' }, 300)
+                .animate({ opacity: '0.2' }, 300)
+                .animate({ opacity: '0.15' }, 300)
+                .animate({ opacity: '0.55' }, 500)
+                .animate({ opacity: '0.35' }, 300)
+                .animate({ opacity: '0.60' }, 300)
+                .animate({ opacity: '1' }, 900, resolve);
+            });
+          }
+
+          loadingBg.animate({ 'opacity': '0' }, 500, function () {
+            $(this).fadeOut(500, function () { $(this).remove(); });
+          });
+
+          watermarkWrapper.addClass('pop-out');
+          spinnerWrapper.addClass('pop-out');
+
+          setTimeout(function () {
+            watermarkWrapper.remove();
+            spinnerWrapper.remove();
+
+            var successText = $('<div class="success-text">Loaded succesfully.</div>');
+            zmStatsElement.append(successText);
+
+            setTimeout(function () {
+              successText.addClass('fade-out');
+              setTimeout(function () {
+                successText.remove();
+              }, 500);
+            }, 3000);
+          }, 500);
+        })();
+      });
+    }
+
+    window.onload = () => {
+      loadChans();
+      setInterval(updatet, 2000);
+    }
+  </script>
+</body>
+</html>

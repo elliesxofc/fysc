@@ -27,11 +27,11 @@
   button.red { background: #8b1e1e; } button.red:hover { background: #a82424; }
   button.small { padding: 6px 10px; font-size: 12px; }
   .table-wrap { overflow-x: auto; border: 1px solid #333; border-radius: 6px; }
-  table { border-collapse: collapse; width: 100%; min-width: 900px; }
+  table { border-collapse: collapse; width: 100%; min-width: 1250px; }
   th, td { border-bottom: 1px solid #222; padding: 7px 8px; text-align: left; vertical-align: middle; font-size: 13px; }
   th { background: #111; color: #bbb; font-weight: normal; position: sticky; top: 0; }
   tr.off td { opacity: .45; } tr.off td.keep { opacity: 1; }
-  td.chat input { width: 120px; } td.type input { width: 150px; } td.gain input { width: 130px; } td.reply input { min-width: 220px; }
+  td.chat input { width: 120px; } td.type input { width: 150px; } td.gain input { width: 115px; } td.cd input { width: 85px; } td.reply input { min-width: 220px; }
   .tag { font-size: 11px; padding: 2px 6px; border-radius: 10px; background: #1d3557; color: #9cc9ff; }
   .tag.custom { background: #3a2a00; color: #ffcc66; }
   #status { min-height: 20px; font-size: 14px; margin: 10px 0; }
@@ -47,24 +47,25 @@
 
 <h1>FYSC Commands</h1>
 <p>The hub for every chat command. Change how many subs a command can give, its reply, turn it on or off, or add your own.
-   Each use gives a random amount from 0 up to the max gain. Press <b>Save</b> when you're done.</p>
+   Each chat use gives a random amount from 0 up to the max gain; the grinding website uses "Website max" (and "Website min") when they're set. Press <b>Save</b> when you're done.</p>
 
 <div class="bar">
   <label for="adminPassword">Admin password</label>
-  <input type="password" id="adminPassword" placeholder="from adminConfig.json" autocomplete="current-password">
+  <input type="password" id="adminPassword" placeholder="from admin_panel_secret.json" autocomplete="current-password">
   <label for="serverUrl">Server address for Nightbot</label>
   <input type="text" id="serverUrl" placeholder="https://your-server.example">
   <a class="link-button" href="admin.html">&larr; Admin panel</a>
 </div>
-<p class="hint">Nightbot can't reach <code>localhost</code>: put the public address of your server here (your domain or tunnel) so the copied commands work.</p>
+<p class="hint">Nightbot can't reach <code>localhost</code>: put the public address of your server here (your domain or tunnel) so the copied commands work.
+   Every Nightbot command also needs your command key (<code>commandKey.json</code>); type the admin password and the Copy buttons put it in for you.</p>
 
 <h2>Post commands</h2>
 <div class="table-wrap">
 <table>
   <thead><tr>
-    <th>On</th><th>Chat command</th><th>Type (in the URL)</th><th>Max gain</th><th>Reply <span class="hint">({type}, {gain})</span></th><th></th><th>Nightbot</th><th></th>
+    <th>On</th><th>Chat command</th><th>Type (in the URL)</th><th>Max gain</th><th>Website max</th><th>Website min</th><th>Cooldown (s)</th><th>Reply <span class="hint">({type}, {gain})</span></th><th></th><th>Nightbot</th><th></th>
   </tr></thead>
-  <tbody id="rows"><tr><td colspan="8">Loading...</td></tr></tbody>
+  <tbody id="rows"><tr><td colspan="11">Loading...</td></tr></tbody>
 </table>
 </div>
 
@@ -103,19 +104,32 @@ $('serverUrl').value = store.get('fyscServerUrl') || location.origin;
 $('serverUrl').addEventListener('input', e => { store.set('fyscServerUrl', e.target.value.trim()); render(); renderExtra(); });
 
 function server() { return ($('serverUrl').value.trim() || location.origin).replace(/\/+$/, ''); }
-function nightbotFor(c) { return '$(user) $(urlfetch ' + server() + '/post/$(userid)/' + encodeURIComponent(c.type) + '/)'; }
+let commandKey = '';
+function keyPart(first) { return (first ? '?' : '&') + 'key=' + (commandKey || 'YOUR-COMMAND-KEY'); }
+function nightbotFor(c) { return '$(user) $(urlfetch ' + server() + '/post/$(userid)/' + encodeURIComponent(c.type) + '/' + keyPart(true) + ')'; }
+async function loadKey() {
+  const pw = $('adminPassword').value; if (!pw) return;
+  try {
+    const r = await fetch('api/commands/key', { headers: { 'X-Admin-Password': pw }, cache: 'no-store' });
+    if (r.ok) { commandKey = (await r.json()).key || ''; renderExtra(); }
+  } catch (e) {}
+}
+let keyTimer; $('adminPassword').addEventListener('input', () => { clearTimeout(keyTimer); keyTimer = setTimeout(loadKey, 500); });
 function status(text, ok) { const s = $('status'); s.textContent = text; s.className = ok === undefined ? '' : (ok ? 'ok' : 'err'); }
 function esc(s) { return String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch])); }
 
 function render() {
   const rows = $('rows');
-  if (!list.length) { rows.innerHTML = '<tr><td colspan="8">No commands yet.</td></tr>'; return; }
+  if (!list.length) { rows.innerHTML = '<tr><td colspan="11">No commands yet.</td></tr>'; return; }
   rows.innerHTML = list.map((c, i) => `
     <tr class="${c.enabled ? '' : 'off'}" data-i="${i}">
       <td class="keep"><input type="checkbox" data-f="enabled" ${c.enabled ? 'checked' : ''} aria-label="on"></td>
       <td class="chat"><input type="text" data-f="chat" value="${esc(c.chat || '')}"></td>
       <td class="type"><input type="text" data-f="type" value="${esc(c.type)}"></td>
       <td class="gain"><input type="number" data-f="gain" min="0" step="1" value="${c.gain}"></td>
+      <td class="gain"><input type="number" data-f="webGain" min="0" step="1" value="${c.webGain ?? ''}" placeholder="same"></td>
+      <td class="gain"><input type="number" data-f="webMin" min="0" step="1" value="${c.webMin ?? ''}" placeholder="0"></td>
+      <td class="cd"><input type="number" data-f="cooldownSec" min="0" step="1" value="${c.cooldownSec ?? ''}" placeholder="normal"></td>
       <td class="reply"><input type="text" data-f="reply" value="${esc(c.reply)}"></td>
       <td>${c.builtin ? '<span class="tag">default</span>' : '<span class="tag custom">custom</span>'}</td>
       <td class="keep"><button class="small grey" data-act="copy">Copy</button></td>
@@ -127,7 +141,7 @@ $('rows').addEventListener('input', e => {
   const tr = e.target.closest('tr'), f = e.target.dataset.f; if (!tr || !f) return;
   const c = list[+tr.dataset.i];
   if (f === 'enabled') { c.enabled = e.target.checked; tr.className = c.enabled ? '' : 'off'; }
-  else if (f === 'gain') c.gain = e.target.value === '' ? '' : Number(e.target.value);
+  else if (['gain', 'webGain', 'webMin', 'cooldownSec'].includes(f)) c[f] = e.target.value === '' ? (f === 'gain' ? '' : undefined) : Number(e.target.value);
   else c[f] = e.target.value;
   status('Not saved yet.');
 });
@@ -165,6 +179,7 @@ $('saveBtn').onclick = async () => {
     const r = await fetch('api/commands', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Admin-Password': pw }, body: JSON.stringify({ commands: list }) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) return status(d.error || ('Save failed (' + r.status + ').'), false);
+    if (!commandKey) loadKey();
     list = d.commands.map(c => Object.assign({}, c)); render();
     status('Saved. ' + list.length + ' commands are live now.', true);
   } catch (e) { status('Save failed: ' + e.message, false); }
@@ -193,8 +208,10 @@ $('addBtn').onclick = () => {
 function renderExtra() {
   const S = server();
   const items = [
-    ['!add', '$(user) $(urlfetch ' + S + '/postNewChannel/$(userid))'],
-    ['!rename', '$(user) $(urlfetch ' + S + '/rename/$(userid)?to=$(querystring))'],
+    ['!add', '$(user) $(urlfetch ' + S + '/postNewChannel/$(userid)' + keyPart(true) + ')'],
+    ['!rename', '$(user) $(urlfetch ' + S + '/rename/$(userid)?to=$(querystring)' + keyPart(false) + ')'],
+    ['!flag', '$(user) $(urlfetch ' + S + '/flag/$(userid)?to=$(querystring)' + keyPart(false) + ')'],
+    ['!switch', '$(user) $(urlfetch ' + S + '/switch/$(userid)' + keyPart(true) + ')'],
     ['!battle', '$(urlfetch ' + S + '/battle/$(userid)/$(querystring))'],
     ['!subcount', "$(user) your subcount: $(eval const api = $(urlfetch json " + S + "/api/public/fakecounts/$(userid)); api.DataContents[5].value.followerCount.toLocaleString()||'none.')"],
     ['!growth', "$(user) your growth: $(eval const api = $(urlfetch json " + S + "/api/public/fakecounts/$(userid)); api.DataContents[5].value.subGainMax.toLocaleString()||'none.')"],
@@ -205,7 +222,7 @@ function renderExtra() {
   $('extra').onclick = e => { const b = e.target.closest('button'); if (b) copy(items[+b.dataset.x][1].replace('   (set it to mods only)', ''), b); };
 }
 
-load(); renderExtra();
+load(); renderExtra(); loadKey();
 </script>
 </body>
 </html>

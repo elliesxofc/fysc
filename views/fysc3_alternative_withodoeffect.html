@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <link rel="manifest" href="/lcme.webmanifest">
+  <title>LilianaAssets - FYSC Chart</title>
+  <link rel="icon" type="image/png" href="https://www.banner.yt/UC6SnTw5Tr3b6IoJhwNsQdvg/avatar" />
+  <link href="https://fonts.googleapis.com/css2?family=Arimo:ital,wght@0,400..700;1,400..700&family=Roboto:ital,wght@0,100..900;1,100..900&family=Inter:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
+
+  <style>
+    /* Explicit reset for browser-source use: without this the page sits on
+       the browser's default 8px body margin, which throws off alignment
+       against whatever width/height you set in OBS, and leaves overflow
+       unset so CEF has to manage a scrollable viewport it doesn't need to.
+       Also makes the transparency explicit instead of relying on default
+       browser behavior. */
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: transparent;
+      overflow: hidden;
+    }
+    #cimage {
+      display: flex;
+    }
+    .grid-container {
+      display: inline-grid;
+      grid-template-rows: repeat(10, 83px);
+      grid-auto-columns: 383px;
+      gap: 5px 5px;
+      grid-auto-flow: column;
+    }
+    .gap-container {
+      position: absolute;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background-color: transparent;
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      font-size: 18px;
+      font-weight: bold;
+      color: #2AA267;
+      z-index: 2000;
+      white-space: nowrap;
+      transition: left var(--odoSpeed, 1s) ease;
+    }
+    .gap-text {
+      font-family: Inter, sans-serif;
+      font-weight: 600;
+      line-height: 1;
+      /* Thin white outline so the number reads on top of the bar. Eight
+         1px offsets rather than the old four 2px diagonal ones, which left
+         blocky corners. */
+      text-shadow:
+        -1px -1px 0 white, 0 -1px 0 white, 1px -1px 0 white,
+        -1px 0 0 white, 1px 0 0 white,
+        -1px 1px 0 white, 0 1px 0 white, 1px 1px 0 white;
+      /* Hangs off the arrow's right side instead of being a flex sibling,
+         so the container is only as wide as the arrow and the arrow itself
+         lands on the row's center, with the number right beside it. */
+      position: absolute;
+      left: 100%;
+      top: 50%;
+      transform: translateY(-50%);
+      /* Pulls the number into the empty right edge of lightning.png. */
+      margin-left: -6px;
+    }
+    .gap-arrow {
+      width: 42px;
+      height: 42px;
+      flex-shrink: 0;
+      /* The bolt is drawn ~5px left of center inside the 90px lightning.png,
+         ~2px at this size; this puts the bolt, not the image box, on center.
+         margin rather than transform, since the shake animation owns
+         transform. */
+      margin-left: 2px;
+      margin-right: -2px;
+    }
+    .gap-arrow.shake {
+      animation: shake 0.5s infinite alternate ease-in-out;
+    }
+    @keyframes shake {
+      0% { transform: translate(0, 0) rotate(0deg); }
+      20% { transform: translate(-1px, -1px) rotate(0deg); }
+      40% { transform: translate(1px, 1px) rotate(0deg); }
+      60% { transform: translate(-1px, 1px) rotate(0deg); }
+      80% { transform: translate(1px, -1px) rotate(0deg); }
+      100% { transform: translate(0, 0) rotate(0deg); }
+    }
+    .battle-line {
+      position: absolute;
+      height: 6px;
+      background-color: white;
+      z-index: 1500;
+      /* Glides to the new split whenever the gap changes, at the same speed
+         as the odometer roll. */
+      transition: width var(--odoSpeed, 1s) ease, left var(--odoSpeed, 1s) ease;
+    }
+    /* Material Design style circular progress spinner: continuous
+       rotation, plus the arc itself grows/shrinks and its color cycles
+       (the same visual language as Google's own spinner). */
+    .material-spinner {
+      display: block;
+      margin: 0 auto 20px;
+      animation: material-rotate 1.6s linear infinite;
+    }
+    .material-spinner-circle {
+      fill: none;
+      stroke-width: 5;
+      stroke-linecap: round;
+      transform-origin: center;
+      animation: material-dash 1.6s ease-in-out infinite, material-color 6.4s linear infinite;
+    }
+    @keyframes material-rotate {
+      100% { transform: rotate(360deg); }
+    }
+    @keyframes material-dash {
+      0%   { stroke-dasharray: 1, 200; stroke-dashoffset: 0; }
+      50%  { stroke-dasharray: 110, 200; stroke-dashoffset: -35; }
+      100% { stroke-dasharray: 110, 200; stroke-dashoffset: -170; }
+    }
+    @keyframes material-color {
+      0%, 100% { stroke: #ffc7f5; }
+      33%      { stroke: #ff2fb0; }
+      66%      { stroke: #c400ff; }
+    }
+    /* Wraps the spinner (and the watermark) so their pop-down transform
+       doesn't fight with the spinner's own rotate animation. Both stay in
+       their normal laid-out position (no glide-to-center anymore) and just
+       play this same bounce-then-shrink exit in place. */
+    .pop-wrapper.pop-out {
+      animation: popDown 0.5s ease forwards;
+    }
+    @keyframes popDown {
+      0%   { transform: scale(1); opacity: 1; }
+      35%  { transform: scale(1.15); opacity: 1; }
+      100% { transform: translateY(70px) scale(0); opacity: 0; }
+    }
+    .success-text {
+      color: #ffffff;
+      font-family: Arimo, sans-serif;
+      font-size: 28px;
+      font-weight: bold;
+      text-align: center;
+      opacity: 0;
+      transform: scale(0.5);
+      animation: successPopIn 0.4s ease forwards;
+    }
+    .success-text.fade-out {
+      animation: successFadeOut 0.5s ease forwards;
+    }
+    @keyframes successPopIn {
+      0%   { opacity: 0; transform: scale(0.5); }
+      60%  { opacity: 1; transform: scale(1.1); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    @keyframes successFadeOut {
+      from { opacity: 1; transform: scale(1); }
+      to   { opacity: 0; transform: scale(0.85); }
+    }
+    .loading-background {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-color: rgba(0, 0, 0, 0.85);
+      z-index: 9999;
+      opacity: 0.6;
+      transition: opacity 0.5s ease-out;
+    }
+    .odometer {
+      will-change: transform;
+      transform: translateZ(0);
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: 'tnum';
+      display: inline-block;
+      width: 250px;
+      text-align: left;
+      line-height: 1;
+      overflow: hidden;
+      vertical-align: middle;
+    }
+    .odometer .odometer-digit {
+      display: inline-block;
+      vertical-align: middle;
+      width: 0.6em;
+    }
+    .odometer .odometer-formatting-mark {
+      display: inline-block;
+      vertical-align: middle;
+    }
+  </style>
+  <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css" 
+        integrity="sha384-JcKb8q3iqJ61gNV9KGb8thSsNjpSL0n8PARn9HuZOnIxN0hoP+VmmDGMN5t9UJ0Z" crossorigin="anonymous">
+  <script src="https://gnzzy7.github.io/assets/odo.js"></script>
+  <link rel="stylesheet" href="themes/colored_2.css">
+  <title>livecounts.me - The best site for estimated counters!</title>
+  
+  <script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
+  
+</head>
+<body>
+
+  <div class="grid-container" id="channels"></div>
+
+  <script type="text/javascript">
+
+    const excluded = ['RyanTheYT', 'YouTube Movies', 'Gaming', 'Music', 'Jarold', 'Orestas', 'Alex YT'];
+    var howManyChans = 49;
+    var top50List = [];
+
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function rgbaToHue(r, g, b, a) {
+      r /= 255;
+      g /= 255;
+      b /= 255;
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      let h = 0, s = 0, l = (max + min) / 2;
+      if (max !== min) {
+        const d = max - min;
+        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+        switch (max) {
+          case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+          case g: h = (b - r) / d + 2; break;
+          case b: h = (r - g) / d + 4; break;
+        }
+        h /= 6;
+      }
+      return Math.round(h * 360);
+    }
+
+// Gain effects (bars, fires, snowflakes, streaks) are intentionally not
+// used on this page.
+
+
+    function formatDiff(diff) {
+      if (diff < 1000) return diff.toString();
+      // 1M+ gaps used to be hidden entirely; now that every row shows one,
+      // keep big ones short ("3.79M", not "3790K").
+      // (999,500+ goes here too: as K, toPrecision(3) rounds it to "1.00e+3K".)
+      if (diff >= 999500) return Number(diff / 1000000).toPrecision(3).replace(/\.?0+$/, "") + "M";
+      return Number(diff / 1000).toPrecision(3).replace(/\.?0+$/, "") + "K";
+    }
+
+
+    // One reusable set of elements per gap slot (slot i = the gap between
+    // card i and card i+1). insertGapIcons used to delete every gap icon and
+    // battle line and rebuild them all from scratch on every update — ~140
+    // elements torn down and recreated, every arrow image re-decoded, every
+    // blurred text-shadow repainted and every shake animation restarted,
+    // even when only one number changed. Now each slot's elements stay put
+    // and only the values that actually changed get written.
+    const gapSlots = [];
+
+    // Gap bar scale: a gap of 10^GAP_BAR_LOG_RANGE (10M) or more is an
+    // empty bar, a gap of 0 is a full one. MIN/MAX keep a sliver of each
+    // color visible so the bar never reads as just one solid line.
+    const GAP_BAR_LOG_RANGE = 7;
+    const GAP_BAR_MIN = 0.05;
+    const GAP_BAR_MAX = 0.95;
+
+    const LIGHTNING_SRC = '/MDM-lilianaV-FYSC/lightning.png';
+    // Shown when the gap is under 500K (red number) or the lower card already
+    // has more subs than the one above it. Same artwork and framing as
+    // lightning.png, just red.
+    const RED_ARROW_SRC = '/MDM-lilianaV-FYSC/lightning_red.png';
+
+    function getGapSlot(i, container) {
+      if (gapSlots[i]) return gapSlots[i];
+      const gapContainer = document.createElement('div');
+      gapContainer.className = 'gap-container';
+      const arrow = document.createElement('img');
+      arrow.alt = 'gap';
+      const text = document.createElement('span');
+      text.className = 'gap-text';
+      gapContainer.append(arrow, text);
+      const lineLeft = document.createElement('div');
+      lineLeft.className = 'battle-line';
+      lineLeft.style.backgroundColor = 'green';
+      const lineRight = document.createElement('div');
+      lineRight.className = 'battle-line';
+      lineRight.style.backgroundColor = '#D0CCCD';
+      container.append(gapContainer, lineLeft, lineRight);
+      gapSlots[i] = { gapContainer, arrow, text, lineLeft, lineRight };
+      return gapSlots[i];
+    }
+
+    // Inline-style reads don't touch layout, so comparing first is free —
+    // and skipping same-value writes keeps unchanged slots from repainting.
+    function setStyle(el, prop, value) {
+      if (el.style[prop] !== value) el.style[prop] = value;
+    }
+
+    function setGapSlotVisible(slot, visible) {
+      const display = visible ? '' : 'none';
+      setStyle(slot.gapContainer, 'display', display);
+      setStyle(slot.lineLeft, 'display', display);
+      setStyle(slot.lineRight, 'display', display);
+    }
+
+    function insertGapIcons() {
+      const container = document.getElementById('channels');
+      if (!container) return;
+      const channelItems = container.querySelectorAll('.channel-item');
+      if (!channelItems || channelItems.length < 2) return;
+
+      // READ PHASE: gather every measurement up front. Reading layout and
+      // writing to the DOM in the same loop iteration (as this used to do)
+      // forces the browser to run a full synchronous layout pass on every
+      // single iteration — up to ~47 forced reflows back to back, every
+      // ~2s. Doing all reads first means the browser only has to lay things
+      // out once for this whole pass.
+      const containerRect = container.getBoundingClientRect();
+      const pairs = [];
+      for (let i = 0; i < channelItems.length - 1; i++) {
+        const currentElem = channelItems[i];
+        const nextElem = channelItems[i + 1];
+
+        const currentCount = parseInt(currentElem.getAttribute('data-subscriber-count'), 10);
+        const nextCount = parseInt(nextElem.getAttribute('data-subscriber-count'), 10);
+        if (isNaN(currentCount) || isNaN(nextCount)) continue;
+
+        const diff = Math.abs(currentCount - nextCount);
+
+        const currentImg = currentElem.querySelector('img');
+        const nextImg = nextElem.querySelector('img');
+        if (!currentImg || !nextImg) continue;
+
+        const currentRect = currentElem.getBoundingClientRect();
+        const nextRect = nextElem.getBoundingClientRect();
+
+        // Only draw a gap indicator when the two cards are stacked in the
+        // same column. When the leaderboard wraps to a new column, the
+        // "next" card sits at the top of a different column — not visually
+        // beneath the current one — so there's no meaningful line to draw
+        // between them.
+        const sameColumn = Math.abs(currentRect.left - nextRect.left) < 10;
+        if (!sameColumn) continue;
+
+        pairs.push({
+          slotIndex: i,
+          currentCount,
+          nextCount,
+          diff,
+          rect1: currentRect,
+          rect2: nextRect
+        });
+      }
+
+      // WRITE PHASE: update each slot's existing elements in place (see
+      // gapSlots above), then hide any slot that has no gap to show now.
+      const shown = new Set();
+      pairs.forEach(({ slotIndex, currentCount, nextCount, diff, rect1, rect2 }) => {
+        const diffText = formatDiff(diff);
+        const outOfOrder = nextCount > currentCount;
+        const isClose = diff < 500000;
+        // The bolt turns red along with the number when the race is close
+        // (and when the lower card is already ahead).
+        const arrowSrc = (outOfOrder || isClose) ? RED_ARROW_SRC : LIGHTNING_SRC;
+        const arrowClass = 'gap-arrow shake';
+        const textColor = isClose ? 'red' : '';
+
+        let offsetX, offsetY;
+        const isNewRow = Math.abs(rect1.top - rect2.top) > 10;
+        if (isNewRow) {
+          offsetX = (rect1.left + rect1.width / 2 + rect2.left + rect2.width / 2) / 2 - containerRect.left;
+          offsetY = (rect1.bottom + rect2.top) / 2 - containerRect.top;
+        } else {
+          offsetX = (rect1.right + rect2.left) / 2 - containerRect.left;
+          offsetY = (rect1.top + rect1.height / 2) - containerRect.top;
+        }
+        // Whole pixels, so an unchanged position compares equal to what's
+        // already set instead of being rewritten every time.
+        offsetX = Math.round(offsetX);
+        offsetY = Math.round(offsetY);
+        const barLeft = Math.round(Math.min(rect1.left, rect2.left) - containerRect.left);
+        const barRight = Math.round(Math.max(rect1.right, rect2.right) - containerRect.left);
+
+        // The bar used to split at the row's midpoint no matter what, so it
+        // never moved. Now the green part shows how close the lower channel
+        // is to overtaking: the smaller the gap, the further green reaches.
+        // Log scale because gaps run from a few subs to millions -- linear
+        // would leave nearly every row pinned at one end.
+        const progress = Math.min(GAP_BAR_MAX, Math.max(GAP_BAR_MIN,
+          1 - Math.log10(diff + 1) / GAP_BAR_LOG_RANGE));
+        const splitX = Math.round(barLeft + (barRight - barLeft) * progress);
+
+        const slot = getGapSlot(slotIndex, container);
+        shown.add(slotIndex);
+
+        // The arrow + number stay centered on the row; only the bar's
+        // green/gray split moves with the gap.
+        setStyle(slot.gapContainer, 'left', offsetX + 'px');
+        setStyle(slot.gapContainer, 'top', offsetY + 'px');
+        // Only touched when it actually changes, so the shake animation
+        // keeps running instead of restarting on every update.
+        if (slot.arrow.className !== arrowClass) slot.arrow.className = arrowClass;
+        if (slot.arrow.getAttribute('src') !== arrowSrc) slot.arrow.setAttribute('src', arrowSrc);
+        if (slot.text.textContent !== diffText) slot.text.textContent = diffText;
+        setStyle(slot.text, 'color', textColor);
+
+        setStyle(slot.lineLeft, 'width', (splitX - barLeft) + 'px');
+        setStyle(slot.lineLeft, 'left', barLeft + 'px');
+        setStyle(slot.lineLeft, 'top', (offsetY - 3) + 'px');
+        setStyle(slot.lineRight, 'width', (barRight - splitX) + 'px');
+        setStyle(slot.lineRight, 'left', splitX + 'px');
+        setStyle(slot.lineRight, 'top', (offsetY - 3) + 'px');
+      });
+
+      gapSlots.forEach((slot, i) => {
+        if (slot) setGapSlotVisible(slot, shown.has(i));
+      });
+    }
+
+    const baseInterval = 60000;
+    let pendingUpdates = [];
+    let isProcessing = false;
+
+    // Flat 1.5s floor for every rank — this used to be Math.max(1000,
+    // 1000/rank), but for any rank >= 1 that division is always <= 1000,
+    // so the floor won every time and the rank argument never actually
+    // did anything.
+    function calculateUpdateIntervalByRank(rank) {
+      return 1500 + Math.random() * 500;
+    }
+    function calculateUpdateInterval(subscribers) {
+      return baseInterval / (subscribers / 1000) + Math.random() * 15000;
+    }
+
+    function processBatchUpdates() {
+      if (isProcessing || pendingUpdates.length === 0) return;
+      isProcessing = true;
+
+      requestAnimationFrame(() => {
+        // Take everything currently queued (not just 5) so ranks that gained
+        // in the same moment flash in that same moment, instead of being
+        // artificially spread out across extra 50ms steps.
+        const batch = pendingUpdates.splice(0, pendingUpdates.length);
+        batch.forEach(update => {
+          // Odometer's own up/down color flash + digit roll (from
+          // colored_2.css) is the only gain indicator now — the separate
+          // white/gray highlightElement flash box behind the row has been
+          // removed to match the reference look.
+          update.odo.update(update.count);
+        });
+
+        isProcessing = false;
+        // Anything that arrived mid-frame (rare) just waits for the very
+        // next frame, not an arbitrary extra delay.
+        if (pendingUpdates.length > 0) {
+          requestAnimationFrame(processBatchUpdates);
+        }
+      });
+    }
+
+    function editChannel(cid, count) {
+      var ind = top50List.findIndex(chan => chan.cid == cid);
+      if (ind != -1) {
+        const currentTime = new Date().getTime();
+        if (!top50List[ind].lastUpdateTime) {
+          top50List[ind].lastUpdateTime = currentTime;
+          top50List[ind].updateInterval = Math.abs((calculateUpdateInterval(count) + calculateUpdateIntervalByRank(top50List[ind].rank)));
+        }
+        if (currentTime >= (top50List[ind].lastUpdateTime + top50List[ind].updateInterval) && top50List[ind].lastSubs != count) {
+          // Fire check lives inside the throttled block, on the same
+          // per-channel randomized cadence as the number update itself
+          // (see calculateUpdateInterval/calculateUpdateIntervalByRank),
+          // so it doesn't run on every 2s poll regardless of the throttle.
+
+          pendingUpdates.push({
+            cid: cid,
+            odo: top50List[ind].odo,
+            count: count
+          });
+          
+          if (top50List[ind - 1] && (top50List[ind].lastSubs - top50List[ind - 1].lastSubs) > 0) {
+            window.location.reload();
+          }
+          
+          processBatchUpdates();
+          top50List[ind].lastSubs = count;
+          top50List[ind].lastUpdateTime = currentTime;
+          top50List[ind].updateInterval = Math.abs((calculateUpdateInterval(count) + calculateUpdateIntervalByRank(top50List[ind].rank)));
+          return true;
+        }
+      }
+      return false;
+    }
+
+    var i = 0;
+    function random(from, to) {
+      return Math.floor(Math.random() * (to - from)) + from;
+    }
+
+    // Leaderboard place randomizer: every ~30-35s per channel, bumps that
+    // channel's displayed sub count up by exactly +1. Each channel schedules
+    // its own next tick (rather than one shared interval) so there's
+    // nothing that can pile up over time. Only ever increases — never
+    // decreases — the count.
+    //
+    // The first tick per channel uses a random offset within the first
+    // 30-35s window (see the call site in loadChans). Without that, every
+    // channel would start its timer in the same loop at page load and
+    // they'd all land on the same beat forever — a single big burst of all
+    // 49 updates at once, instead of a spread-out trickle. After that first
+    // randomized tick, each channel's own cadence re-randomizes within
+    // 30-35s relative to itself, so they stay spread apart and don't all
+    // re-sync — this is also what keeps the interval from acting like one
+    // big periodic CPU/RAM spike across all ranks at once.
+    function scheduleRandomSubUpdate(chan, initialDelay) {
+      const delay = (typeof initialDelay === 'number') ? initialDelay : random(30000, 35000);
+      chan.randomizeTimeout = setTimeout(() => {
+        const newCount = chan.lastSubs + 1;
+
+
+        pendingUpdates.push({ cid: chan.cid, odo: chan.odo, count: newCount });
+        processBatchUpdates();
+
+        chan.lastSubs = newCount;
+        const cardEl = document.getElementById('hola-' + chan.cid);
+        if (cardEl) cardEl.setAttribute('data-subscriber-count', newCount);
+
+        scheduleRandomSubUpdate(chan); // subsequent ticks re-randomize within 30-35s each time
+      }, delay);
+    }
+
+    let gapIconsTimeout;
+    function debouncedInsertGapIcons() {
+      clearTimeout(gapIconsTimeout);
+      gapIconsTimeout = setTimeout(() => {
+        insertGapIcons();
+      }, 250);
+    }
+
+    function updatet() {
+      var currhour = new Date().getHours();
+      if (typeof Hour !== "undefined" && Hour != currhour) {
+        window.location.reload();
+      }
+      $.getJSON('/checkForRefresh', function (d) {
+        if (d.isRefreshing === true) {
+          window.location.reload();
+        }
+      });
+      $.getJSON('/top50_youtube_hexzd/live?akey=fysc-local-key&skey=fysc-local-secret', function (d) {
+        var anyUpdated = false;
+        for (var [a, b] of Object.entries(d)) {
+          var user = b;
+          if (top50List.findIndex(userlist => userlist.cid == user.cid) >= 0) {
+            if (editChannel(b.cid, b.subscriberCountRealEst)) {
+              anyUpdated = true;
+            }
+          }
+        }
+        // Previously this ran every 2s no matter what, forcing a full
+        // 49-card getBoundingClientRect() pass even on polls where nothing
+        // moved. Now it only runs when a rank actually changed.
+        if (anyUpdated) {
+          debouncedInsertGapIcons();
+        }
+      });
+    }
+
+    // Reads a CSS time custom property (e.g. "1s" or "500ms") and returns it
+    // in milliseconds. Falls back to fallbackMs if the variable is missing.
+    function getCssTimeVariable(varName, fallbackMs) {
+      const raw = getComputedStyle(document.body).getPropertyValue(varName).trim();
+      if (!raw) return fallbackMs;
+      if (raw.endsWith('ms')) return parseFloat(raw);
+      if (raw.endsWith('s')) return parseFloat(raw) * 1000;
+      return parseFloat(raw) || fallbackMs;
+    }
+
+    // Pulled live from --odoSpeed in colored_2.css, so the highlight bar's
+    // fade duration always matches however fast the digit roll is set to
+    // there — change it in the CSS and this follows automatically, no more
+    // keeping two numbers in sync by hand.
+    const ODOMETER_ANIM_MS = getCssTimeVariable('--odoSpeed', 1000);
+
+    function loadChans() {
+      var loadingBg = $('<div class="loading-background"></div>');
+      var spinner = $('<svg class="material-spinner" viewBox="0 0 50 50" width="150" height="150"><circle class="material-spinner-circle" cx="25" cy="25" r="20"></circle></svg>');
+      var spinnerWrapper = $('<div class="pop-wrapper"></div>').append(spinner);
+      var watermark = $('<img src="/watermark.jpg" style="width: 200px; margin-top: 20px; opacity: 1;">');
+      var watermarkWrapper = $('<div class="pop-wrapper"></div>').append(watermark);
+      var zmStatsElement = $('<div id="zm-stats" style="color: white; font-family: Gotham, sans-serif; text-shadow: -1px -1px 0 black, 1px -1px 0 black, -1px 1px 0 black, 1px 1px 0 black;"></div>');
+      
+      zmStatsElement.append(spinnerWrapper).append(watermarkWrapper);
+      $('body').append(loadingBg).append(zmStatsElement);
+
+      zmStatsElement.css({
+        'opacity': '100',
+        'position': 'absolute',
+        'top': '40%',
+        'left': '50%',
+        'transform': 'translate(-50%, -50%)',
+        'z-index': '10000'
+      });
+      
+      $.getJSON('/top50_youtube_hexzd/live?akey=fysc-local-key&skey=fysc-local-secret', function (d) {
+        d.sort((a, b) =>
+          Math.round(b.subscriberCountRealEst) - Math.round(a.subscriberCountRealEst)
+        );
+        (async function () {
+          // Collects a promise per card that resolves only when that card's
+          // own fade-in animation chain actually completes (its real last
+          // step's callback), instead of guessing a fixed total duration.
+          const cardAnimations = [];
+
+          for (var [a, b] of Object.entries(d)) {
+            var user = b;
+            if (i > howManyChans) {
+              i = 0;
+              break;
+            }
+            if (excluded.findIndex(yter => yter == user.cname) === -1) {
+              if (i < 9) {
+                $("#channels").append('<div style="height:83px;width:383px;background:hsl(246 0% 13.5%);border: 2px solid white;display:flex;align-items:center;" id="hola-' + user.cid + '" class="rounded channel-item" data-subscriber-count="' + user.subscriberCountRealEst + '"><div style="padding:10px;"><div id="rankinginfobox-' + user.cid + '" style="height:75px;width:35px;background-color:transparent;border-radius:4px;display:flex;align-items:center;justify-content:center;"><h4 id="rankinginfotext-' + user.cid + '" style="color:white;margin:0;font-family:Roboto;font-weight:bold;">' + ((i + 1).toString().padStart(2, '0')) + '</h4></div></div><div class="chan" id="' + user.cid + '" style="display:flex;align-items:center;flex:1;"><div id="img' + user.cid + '"><img id="cimage" src="' + user.cimage + '" style="display:block;border-radius:10px;" width="76" height="76"/></div><div style="margin-left:10px;flex:1;display:flex;flex-direction:column;justify-content:center;"><h5 class="card-title" id="cname-' + user.cid + '" style="font-family:Arimo;font-weight:lighter;font-size:17px;margin:0 0 5px 0;color:white;">' + user.cname.substring(0, 21) + '</h5><div class="odometer odometer-theme-minimal" id="odo-' + user.cid + '" style="font-size:28.0px;color:white;">0</div></div></div>');
+              } else {
+                $("#channels").append('<div style="height:83px;width:383px;background:hsl(246 0% 13.5%);;border: 2px solid white;display:flex;align-items:center;" id="hola-' + user.cid + '" class="rounded channel-item" data-subscriber-count="' + user.subscriberCountRealEst + '"><div style="padding:10px;"><div id="rankinginfobox-' + user.cid + '" style="height:75px;width:35px;background-color:transparent;border-radius:4px;display:flex;align-items:center;justify-content:center;"><h4 id="rankinginfotext-' + user.cid + '" style="color:white;margin:0;font-family:Roboto;font-weight:bold;">' + ((i + 1).toString().padStart(2, '0')) + '</h4></div></div><div class="chan" id="' + user.cid + '" style="display:flex;align-items:center;flex:1;"><div id="img' + user.cid + '"><img id="cimage" src="' + user.cimage + '" style="display:block;border-radius:10px;" width="76" height="76"/></div><div style="margin-left:10px;flex:1;display:flex;flex-direction:column;justify-content:center;"><h5 class="card-title" id="cname-' + user.cid + '" style="font-family:Arimo;font-weight:lighter;font-size:17px;margin:0 0 5px 0;color:white;">' + user.cname.substring(0, 21) + '</h5><div class="odometer odometer-theme-minimal" id="odo-' + user.cid + '" style="font-size:28.0px;color:white;">0</div></div></div>');
+              }
+              var el = document.getElementById('odo-' + user.cid);
+              top50List.push({
+                cid: user.cid, 
+                rank: (i + 1), 
+                nextUpdate: (Date.now() + 1000), 
+                lastSubs: user.subscriberCountRealEst, 
+                odo: new Odometer({
+                  el: el,
+                  value: user.subscriberCountRealEst,
+                  duration: ODOMETER_ANIM_MS
+                })
+              });
+              scheduleRandomSubUpdate(top50List[top50List.length - 1], random(0, 35000));
+              i++;
+              cardAnimations.push(new Promise(resolve => {
+                $('#hola-' + user.cid).css('opacity', '0').show().animate({ opacity: '0.3' }, 300)
+                  .animate({ opacity: '0.2' }, 300)
+                  .animate({ opacity: '0.15' }, 300)
+                  .animate({ opacity: '0.55' }, 500)
+                  .animate({ opacity: '0.35' }, 300)
+                  .animate({ opacity: '0.60' }, 300)
+                  .animate({ opacity: '1' }, 900, resolve); // resolves on this card's real finish, not a guess
+              }));
+              await sleep(50);
+            }
+          }
+
+          // Wait for every card's animation to genuinely finish (not a fixed
+          // timeout guess), then fade out the loading screen immediately.
+          await Promise.all(cardAnimations);
+
+          loadingBg.animate({ 'opacity': '0' }, 500, function() {
+            $(this).fadeOut(500, function() { $(this).remove(); });
+          });
+
+          // Both pop down together, in place — no more glide-to-center.
+          watermarkWrapper.addClass('pop-out');
+          spinnerWrapper.addClass('pop-out');
+
+          setTimeout(function() {
+            watermarkWrapper.remove();
+            spinnerWrapper.remove();
+
+            // "Loaded succesfully." pops in where they were, holds for 3s,
+            // then fades out and is removed.
+            var successText = $('<div class="success-text">Loaded succesfully.</div>');
+            zmStatsElement.append(successText);
+
+            setTimeout(function() {
+              successText.addClass('fade-out');
+              setTimeout(function() {
+                successText.remove();
+              }, 500);
+            }, 3000);
+          }, 500); // matches the pop-down animation duration above
+
+          insertGapIcons();
+        })();
+      });
+    }
+    
+    window.onload = () => {
+      loadChans();
+      setInterval(updatet, 2000);
+      window.addEventListener('resize', debouncedInsertGapIcons);
+    }
+  </script>
+</body>
+</html>
