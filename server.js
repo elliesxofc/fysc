@@ -5822,6 +5822,18 @@ app.post('/api/commands', jsonParser, function (req, res) {
   res.json({ ok: true, commands: hubCommandList() });
 });
 
+// The public address from tunnel.js (npm run live / npm run tunnel), for commands.html.
+// { url: null } when no tunnel is running.
+app.get('/api/tunnel', function (req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    var t = JSON.parse(fs.readFileSync(path.join(__dirname, 'tunnel.json'), 'utf8'));
+    try { process.kill(t.pid, 0); } catch (e) { return res.json({ url: null }); }   // tunnel.js isn't running any more
+    if (typeof t.url === 'string' && /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/i.test(t.url)) return res.json({ url: t.url, startedAt: t.startedAt });
+  } catch (e) {}
+  res.json({ url: null });
+});
+
 
 // Rejects unknown :type before the cooldown runs, so made-up types can't
 // bypass it or pile up entries in lastCommandUse.

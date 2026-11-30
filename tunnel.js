@@ -1,0 +1,107 @@
+// tunnel.js -- puts your FYSC server on the internet with a free Cloudflare quick tunnel,
+// so Nightbot (and anyone you give the link to) can reach it while you stream.
+//
+//   npm run live     starts the server AND the tunnel together (use this one)
+//   npm run tunnel   only the tunnel, for a server you already started with npm start
+//
+// You get an address like https://something-random.trycloudflare.com. It changes every time the
+// tunnel starts, so after a restart copy your Nightbot commands again from commands.html (it
+// picks up the new address by itself). No Cloudflare account needed.
+//
+// Needs cloudflared:  Windows: winget install --id Cloudflare.cloudflared
+//                     macOS:   brew install cloudflared
+//                     Linux:   https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/
+// If it's somewhere else, set CLOUDFLARED_PATH to the program's full path.
+'use strict';
+const { spawn, spawnSync } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+const net = require('net');
+
+const PORT = Number(process.env.PORT) || 3333;
+const WITH_SERVER = process.argv.includes('--with-server');
+const STATE_FILE = path.join(__dirname, 'tunnel.json');   // read by the server (/api/tunnel)
+const children = [];
+
+function findCloudflared() {
+  const candidates = [process.env.CLOUDFLARED_PATH, 'cloudflared'];
+  if (process.platform === 'win32') {
+    candidates.push('C:\\Program Files (x86)\\cloudflared\\cloudflared.exe', 'C:\\Program Files\\cloudflared\\cloudflared.exe',
+      path.join(process.env.LOCALAPPDATA || '', 'Microsoft', 'WinGet', 'Links', 'cloudflared.exe'));
+  } else {
+    candidates.push('/usr/local/bin/cloudflared', '/opt/homebrew/bin/cloudflared', '/usr/bin/cloudflared');
+  }
+  for (const c of candidates) {
+    if (!c) continue;
+    try { if (spawnSync(c, ['--version'], { stdio: 'ignore', timeout: 15000 }).status === 0) return c; } catch (e) {}
+  }
+  return null;
+}
+
+function waitForPort(port, ms) {
+  const until = Date.now() + ms;
+  return new Promise((resolve, reject) => {
+    (function tryOnce() {
+      const sock = net.connect(port, '127.0.0.1');
+      sock.once('connect', () => { sock.destroy(); resolve(); });
+      sock.once('error', () => { sock.destroy(); if (Date.now() > until) reject(new Error('the server did not start on port ' + port)); else setTimeout(tryOnce, 500); });
+    })();
+  });
+}
+
+function clearState() { try { fs.unlinkSync(STATE_FILE); } catch (e) {} }
+function shutdown(code) {
+  clearState();
+  children.forEach(c => { try { c.kill(); } catch (e) {} });
+  process.exit(code);
+}
+process.on('SIGINT', () => shutdown(0));
+process.on('SIGTERM', () => shutdown(0));
+
+(async () => {
+  const cloudflared = findCloudflared();
+  if (!cloudflared) {
+    console.log('\ncloudflared is not installed (or not found).');
+    console.log('  Windows: winget install --id Cloudflare.cloudflared');
+    console.log('  macOS:   brew install cloudflared');
+    console.log('  Linux:   https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/');
+    console.log('Then run this again (or set CLOUDFLARED_PATH to where cloudflared is).\n');
+    process.exit(1);
+  }
+
+  if (WITH_SERVER) {
+    const server = spawn(process.execPath, [path.join(__dirname, 'server.js')], { cwd: __dirname, stdio: 'inherit', env: Object.assign({}, process.env, { PORT: String(PORT) }) });
+    children.push(server);
+    server.on('exit', code => { console.log('[tunnel] the server stopped (code ' + code + '), stopping the tunnel too.'); shutdown(code || 0); });
+  }
+  try { await waitForPort(PORT, WITH_SERVER ? 120000 : 5000); }
+  catch (e) {
+    console.log('[tunnel] Nothing is running on port ' + PORT + '. Start the server first (npm start), or use: npm run live');
+    shutdown(1);
+  }
+
+  clearState();
+  const cf = spawn(cloudflared, ['tunnel', '--no-autoupdate', '--url', 'http://127.0.0.1:' + PORT], { stdio: ['ignore', 'pipe', 'pipe'] });
+  children.push(cf);
+  let url = null;
+  const onData = chunk => {
+    const text = String(chunk);
+    if (!url) {
+      const m = text.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/i);
+      if (m) {
+        url = m[0];
+        fs.writeFileSync(STATE_FILE, JSON.stringify({ url, pid: process.pid, port: PORT, startedAt: new Date().toISOString() }, null, 2));
+        console.log('\n==============================================================');
+        console.log('  Your FYSC server is live at:  ' + url);
+        console.log('  Commands for Nightbot:        ' + url + '/commands.html');
+        console.log('  (copy them again after every restart -- the address changes)');
+        console.log('==============================================================\n');
+      }
+    }
+    if (/ERR|error/i.test(text) && !/Thank you for trying Cloudflare Tunnel/.test(text)) process.stderr.write('[cloudflared] ' + text);
+  };
+  cf.stdout.on('data', onData);
+  cf.stderr.on('data', onData);
+  cf.on('exit', code => { console.log('[tunnel] cloudflared stopped (code ' + code + ').'); shutdown(code || 0); });
+  setTimeout(() => { if (!url) console.log('[tunnel] Still waiting for Cloudflare to give an address... (check your internet connection)'); }, 30000);
+})();

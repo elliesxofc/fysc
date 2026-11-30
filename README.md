@@ -8,7 +8,7 @@ This is a open-sourced project for HEXZD FYSC, this can be used for everyone to 
 
 • Install the required node module files from *npm* using the command: `npm i`.
 
-• Run `npm start`. The first start creates your own data and settings files (they are not part of the repo, see below).
+• Run `npm run live` to start FYSC **and** put it on the internet (needs cloudflared, see below), or `npm start` to run it only on your PC. The first start creates your own data and settings files (they are not part of the repo, see below).
 
 • Open http://localhost:3333 — the port is 3333. To use another one, start it with the `PORT` environment variable (for example `PORT=5555 npm start`, or on Windows PowerShell `$env:PORT=5555; npm start`).
 
@@ -38,7 +38,19 @@ $(user) $(urlfetch https://YOUR-SERVER/post/$(userid)/video/?key=YOUR-COMMAND-KE
 
 • The command key is made for you on the first start, in `commandKey.json`. It stops other people from calling your commands directly. Keep it out of chat; if it leaks, change it there (or set `FYSC_COMMAND_KEY`), restart, and update your Nightbot commands.
 
-• Nightbot can't reach `localhost`, so your server needs a public address (your own domain, or a tunnel such as Cloudflare Tunnel).
+• Nightbot can't reach `localhost`, so your server needs a public address — see **Going live** below.
+
+# Going live (cloudflared)
+Nightbot, and anyone watching your stream pages from another PC, can only reach your server through a public address. FYSC uses a free Cloudflare **quick tunnel** for that — no account or domain needed.
+
+1. Install cloudflared once:
+   • Windows: `winget install --id Cloudflare.cloudflared`
+   • macOS: `brew install cloudflared`
+   • Linux: https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/
+2. Run `npm run live`. It starts the server and the tunnel and prints your address, like `https://something-random.trycloudflare.com`.
+3. Open **commands.html** — it fills in the tunnel address by itself, so the Copy buttons give you the right Nightbot commands.
+
+The address **changes every time the tunnel starts**. After a restart, copy your Nightbot commands again from commands.html. (Already running the server with `npm start`? `npm run tunnel` adds just the tunnel.) If you have your own domain, you can type it into commands.html instead.
 
 # Your data files
 These are made on the first start and are in `.gitignore`, so your season's data stays on your PC and never ends up on GitHub:

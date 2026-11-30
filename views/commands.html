@@ -27,11 +27,16 @@
   button.red { background: #8b1e1e; } button.red:hover { background: #a82424; }
   button.small { padding: 6px 10px; font-size: 12px; }
   .table-wrap { overflow-x: auto; border: 1px solid #333; border-radius: 6px; }
-  table { border-collapse: collapse; width: 100%; min-width: 1250px; }
+  table { border-collapse: collapse; width: 100%; min-width: 860px; }
+  body.show-adv table { min-width: 1250px; }
+  .adv-col { display: none; } body.show-adv .adv-col { display: table-cell; }
+  .toggle { display: inline-flex; gap: 6px; align-items: center; color: #ccc; font-size: 13px; cursor: pointer; margin: 0 0 8px; }
+  #addrNote { font-size: 13px; color: #aaa; margin: -4px 0 10px; } #addrNote b { color: #6fdc8c; font-weight: normal; } #addrNote.warn b { color: #ffcc66; }
+  #addrNote button { margin-left: 6px; }
   th, td { border-bottom: 1px solid #222; padding: 7px 8px; text-align: left; vertical-align: middle; font-size: 13px; }
   th { background: #111; color: #bbb; font-weight: normal; position: sticky; top: 0; }
   tr.off td { opacity: .45; } tr.off td.keep { opacity: 1; }
-  td.chat input { width: 120px; } td.type input { width: 150px; } td.gain input { width: 115px; } td.cd input { width: 85px; } td.reply input { min-width: 220px; }
+  td.chat input { width: 160px; } td.type input { width: 150px; } td.gain input { width: 115px; } td.cd input { width: 85px; } td.reply input { min-width: 220px; }
   .tag { font-size: 11px; padding: 2px 6px; border-radius: 10px; background: #1d3557; color: #9cc9ff; }
   .tag.custom { background: #3a2a00; color: #ffcc66; }
   #status { min-height: 20px; font-size: 14px; margin: 10px 0; }
@@ -47,23 +52,24 @@
 
 <h1>FYSC Commands</h1>
 <p>The hub for every chat command. Change how many subs a command can give, its reply, turn it on or off, or add your own.
-   Each chat use gives a random amount from 0 up to the max gain; the grinding website uses "Website max" (and "Website min") when they're set. Press <b>Save</b> when you're done.</p>
+   Each chat use gives a random amount from 0 up to the max gain. Press <b>Save</b> when you're done.</p>
 
 <div class="bar">
   <label for="adminPassword">Admin password</label>
   <input type="password" id="adminPassword" placeholder="from admin_panel_secret.json" autocomplete="current-password">
   <label for="serverUrl">Server address for Nightbot</label>
-  <input type="text" id="serverUrl" placeholder="https://your-server.example">
+  <input type="text" id="serverUrl" placeholder="https://your-server.example" style="width:320px">
   <a class="link-button" href="admin.html">&larr; Admin panel</a>
 </div>
-<p class="hint">Nightbot can't reach <code>localhost</code>: put the public address of your server here (your domain or tunnel) so the copied commands work.
-   Every Nightbot command also needs your command key (<code>commandKey.json</code>); type the admin password and the Copy buttons put it in for you.</p>
+<div id="addrNote"></div>
+<p class="hint">Every Nightbot command also needs your command key (<code>commandKey.json</code>); type the admin password and the Copy buttons put it in for you.</p>
 
 <h2>Post commands</h2>
+<label class="toggle"><input type="checkbox" id="advToggle"> Show website and cooldown settings</label>
 <div class="table-wrap">
 <table>
   <thead><tr>
-    <th>On</th><th>Chat command</th><th>Type (in the URL)</th><th>Max gain</th><th>Website max</th><th>Website min</th><th>Cooldown (s)</th><th>Reply <span class="hint">({type}, {gain})</span></th><th></th><th>Nightbot</th><th></th>
+    <th>On</th><th>Chat command</th><th>Type (in the URL)</th><th>Max gain</th><th class="adv-col">Website max</th><th class="adv-col">Website min</th><th class="adv-col">Cooldown (s)</th><th>Reply <span class="hint">({type}, {gain})</span></th><th></th><th>Nightbot</th><th></th>
   </tr></thead>
   <tbody id="rows"><tr><td colspan="11">Loading...</td></tr></tbody>
 </table>
@@ -100,10 +106,39 @@ let list = [], defaults = [];
 
 $('adminPassword').value = store.get('fyscAdminPassword');
 $('adminPassword').addEventListener('input', e => store.set('fyscAdminPassword', e.target.value, true));
-$('serverUrl').value = store.get('fyscServerUrl') || location.origin;
 $('serverUrl').addEventListener('input', e => { store.set('fyscServerUrl', e.target.value.trim()); render(); renderExtra(); });
 
-function server() { return ($('serverUrl').value.trim() || location.origin).replace(/\/+$/, ''); }
+// Server address: the one you typed, else the tunnel's (npm run live), else this page's own address.
+let tunnelUrl = null;
+const isLocal = u => /^https?:\/\/(localhost|127\.|\[::1\]|192\.168\.|10\.)/i.test(u);
+function manualAddr() { return store.get('fyscServerUrl'); }
+function server() { return ($('serverUrl').value.trim() || tunnelUrl || location.origin).replace(/\/+$/, ''); }
+function showAddress() {
+  const manual = manualAddr(), note = $('addrNote');
+  if (!manual) $('serverUrl').value = tunnelUrl || location.origin;
+  note.className = '';
+  if (manual) {
+    note.innerHTML = 'Using the address you typed.' + (tunnelUrl ? ' <button class="small grey" id="useTunnel">Use the tunnel address instead</button>' : '');
+    if (tunnelUrl) $('useTunnel').onclick = () => { store.set('fyscServerUrl', ''); showAddress(); render(); renderExtra(); };
+  } else if (tunnelUrl) {
+    note.innerHTML = '<b>&#9679; Live through your tunnel.</b> This address changes every time the tunnel restarts, so copy your Nightbot commands again after a restart.';
+  } else if (isLocal(server())) {
+    note.className = 'warn';
+    note.innerHTML = '<b>&#9679; Not reachable from the internet yet.</b> Nightbot can\'t reach this address. Start the server with <code>npm run live</code> to get a public address, or type your own domain here.';
+  } else note.innerHTML = '';
+}
+$('serverUrl').addEventListener('change', () => showAddress());
+async function checkTunnel() {
+  try {
+    const t = await (await fetch('api/tunnel', { cache: 'no-store' })).json();
+    if (t.url !== tunnelUrl) { tunnelUrl = t.url; showAddress(); render(); renderExtra(); }
+  } catch (e) {}
+}
+showAddress(); checkTunnel(); setInterval(checkTunnel, 10000);
+// "Show website and cooldown settings"
+try { $('advToggle').checked = localStorage.getItem('fyscShowAdv') === '1'; } catch (e) {}
+document.body.classList.toggle('show-adv', $('advToggle').checked);
+$('advToggle').addEventListener('change', e => { document.body.classList.toggle('show-adv', e.target.checked); try { localStorage.setItem('fyscShowAdv', e.target.checked ? '1' : '0'); } catch (x) {} });
 let commandKey = '';
 function keyPart(first) { return (first ? '?' : '&') + 'key=' + (commandKey || 'YOUR-COMMAND-KEY'); }
 function nightbotFor(c) { return '$(user) $(urlfetch ' + server() + '/post/$(userid)/' + encodeURIComponent(c.type) + '/' + keyPart(true) + ')'; }
@@ -127,9 +162,9 @@ function render() {
       <td class="chat"><input type="text" data-f="chat" value="${esc(c.chat || '')}"></td>
       <td class="type"><input type="text" data-f="type" value="${esc(c.type)}"></td>
       <td class="gain"><input type="number" data-f="gain" min="0" step="1" value="${c.gain}"></td>
-      <td class="gain"><input type="number" data-f="webGain" min="0" step="1" value="${c.webGain ?? ''}" placeholder="same"></td>
-      <td class="gain"><input type="number" data-f="webMin" min="0" step="1" value="${c.webMin ?? ''}" placeholder="0"></td>
-      <td class="cd"><input type="number" data-f="cooldownSec" min="0" step="1" value="${c.cooldownSec ?? ''}" placeholder="normal"></td>
+      <td class="gain adv-col"><input type="number" data-f="webGain" min="0" step="1" value="${c.webGain ?? ''}" placeholder="same"></td>
+      <td class="gain adv-col"><input type="number" data-f="webMin" min="0" step="1" value="${c.webMin ?? ''}" placeholder="0"></td>
+      <td class="cd adv-col"><input type="number" data-f="cooldownSec" min="0" step="1" value="${c.cooldownSec ?? ''}" placeholder="normal"></td>
       <td class="reply"><input type="text" data-f="reply" value="${esc(c.reply)}"></td>
       <td>${c.builtin ? '<span class="tag">default</span>' : '<span class="tag custom">custom</span>'}</td>
       <td class="keep"><button class="small grey" data-act="copy">Copy</button></td>
