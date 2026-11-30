@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FYSC Commands</title>
+<style>
+  * { box-sizing: border-box; }
+  body { background: #000; color: #fff; font-family: Arial, sans-serif; margin: 0; padding: 20px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 28px 0 8px; }
+  p, .hint { color: #aaa; font-size: 13px; line-height: 1.45; margin: 4px 0 10px; }
+  a { color: #4da3ff; }
+  code { background: #222; padding: 1px 5px; border-radius: 4px; font-size: 12px; color: #ddd; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 14px 0; }
+  .bar label { color: #ccc; font-size: 13px; }
+  input[type=text], input[type=password], input[type=number] {
+    padding: 8px 10px; border: 1px solid #555; border-radius: 5px; background: #222; color: #fff; font-size: 14px; width: 100%;
+  }
+  .bar input { width: 230px; }
+  button, .link-button {
+    padding: 9px 16px; border: none; border-radius: 5px; background: #007BFF; color: #fff; cursor: pointer;
+    font-size: 14px; text-decoration: none; display: inline-block; white-space: nowrap;
+  }
+  button:hover, .link-button:hover { background: #0056b3; }
+  button.grey { background: #333; } button.grey:hover { background: #444; }
+  button.red { background: #8b1e1e; } button.red:hover { background: #a82424; }
+  button.small { padding: 6px 10px; font-size: 12px; }
+  .table-wrap { overflow-x: auto; border: 1px solid #333; border-radius: 6px; }
+  table { border-collapse: collapse; width: 100%; min-width: 900px; }
+  th, td { border-bottom: 1px solid #222; padding: 7px 8px; text-align: left; vertical-align: middle; font-size: 13px; }
+  th { background: #111; color: #bbb; font-weight: normal; position: sticky; top: 0; }
+  tr.off td { opacity: .45; } tr.off td.keep { opacity: 1; }
+  td.chat input { width: 120px; } td.type input { width: 150px; } td.gain input { width: 130px; } td.reply input { min-width: 220px; }
+  .tag { font-size: 11px; padding: 2px 6px; border-radius: 10px; background: #1d3557; color: #9cc9ff; }
+  .tag.custom { background: #3a2a00; color: #ffcc66; }
+  #status { min-height: 20px; font-size: 14px; margin: 10px 0; }
+  #status.ok { color: #6fdc8c; } #status.err { color: #ff7b7b; }
+  .add { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; align-items: end; max-width: 1000px; }
+  .add label { display: block; font-size: 12px; color: #aaa; margin-bottom: 4px; }
+  pre { background: #111; border: 1px solid #333; border-radius: 6px; padding: 10px; white-space: pre-wrap; word-break: break-all; font-size: 12px; color: #ddd; }
+  .extra { display: grid; grid-template-columns: 130px 1fr auto; gap: 6px 10px; align-items: center; max-width: 1100px; }
+  .extra code { display: block; padding: 6px 8px; white-space: pre-wrap; word-break: break-all; }
+</style>
+</head>
+<body>
+
+<h1>FYSC Commands</h1>
+<p>The hub for every chat command. Change how many subs a command can give, its reply, turn it on or off, or add your own.
+   Each use gives a random amount from 0 up to the max gain. Press <b>Save</b> when you're done.</p>
+
+<div class="bar">
+  <label for="adminPassword">Admin password</label>
+  <input type="password" id="adminPassword" placeholder="from adminConfig.json" autocomplete="current-password">
+  <label for="serverUrl">Server address for Nightbot</label>
+  <input type="text" id="serverUrl" placeholder="https://your-server.example">
+  <a class="link-button" href="admin.html">&larr; Admin panel</a>
+</div>
+<p class="hint">Nightbot can't reach <code>localhost</code>: put the public address of your server here (your domain or tunnel) so the copied commands work.</p>
+
+<h2>Post commands</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr>
+    <th>On</th><th>Chat command</th><th>Type (in the URL)</th><th>Max gain</th><th>Reply <span class="hint">({type}, {gain})</span></th><th></th><th>Nightbot</th><th></th>
+  </tr></thead>
+  <tbody id="rows"><tr><td colspan="8">Loading...</td></tr></tbody>
+</table>
+</div>
+
+<div class="bar">
+  <button id="saveBtn">Save</button>
+  <button class="grey" id="reloadBtn">Undo changes</button>
+  <button class="grey" id="defaultsBtn">Add missing defaults back</button>
+</div>
+<div id="status"></div>
+
+<h2>Add a custom command</h2>
+<div class="add">
+  <div><label for="newChat">Chat command</label><input type="text" id="newChat" placeholder="!stream"></div>
+  <div><label for="newType">Type (in the URL)</label><input type="text" id="newType" placeholder="stream"></div>
+  <div><label for="newGain">Max gain</label><input type="number" id="newGain" placeholder="150000" min="0" step="1"></div>
+  <div><label for="newReply">Reply</label><input type="text" id="newReply" placeholder="posted: {type}"></div>
+  <div><button id="addBtn">Add</button></div>
+</div>
+<p class="hint">It's added to the list above; press Save to keep it. Then add it in Nightbot with the command from the Nightbot column.</p>
+
+<h2>Other commands</h2>
+<p>These don't give subs, so they have nothing to set here. Copy them into Nightbot as they are.</p>
+<div class="extra" id="extra"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const store = {
+  get(k) { try { return sessionStorage.getItem(k) || localStorage.getItem(k) || ''; } catch (e) { return ''; } },
+  set(k, v, session) { try { (session ? sessionStorage : localStorage).setItem(k, v); } catch (e) {} }
+};
+let list = [], defaults = [];
+
+$('adminPassword').value = store.get('fyscAdminPassword');
+$('adminPassword').addEventListener('input', e => store.set('fyscAdminPassword', e.target.value, true));
+$('serverUrl').value = store.get('fyscServerUrl') || location.origin;
+$('serverUrl').addEventListener('input', e => { store.set('fyscServerUrl', e.target.value.trim()); render(); renderExtra(); });
+
+function server() { return ($('serverUrl').value.trim() || location.origin).replace(/\/+$/, ''); }
+function nightbotFor(c) { return '$(user) $(urlfetch ' + server() + '/post/$(userid)/' + encodeURIComponent(c.type) + '/)'; }
+function status(text, ok) { const s = $('status'); s.textContent = text; s.className = ok === undefined ? '' : (ok ? 'ok' : 'err'); }
+function esc(s) { return String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch])); }
+
+function render() {
+  const rows = $('rows');
+  if (!list.length) { rows.innerHTML = '<tr><td colspan="8">No commands yet.</td></tr>'; return; }
+  rows.innerHTML = list.map((c, i) => `
+    <tr class="${c.enabled ? '' : 'off'}" data-i="${i}">
+      <td class="keep"><input type="checkbox" data-f="enabled" ${c.enabled ? 'checked' : ''} aria-label="on"></td>
+      <td class="chat"><input type="text" data-f="chat" value="${esc(c.chat || '')}"></td>
+      <td class="type"><input type="text" data-f="type" value="${esc(c.type)}"></td>
+      <td class="gain"><input type="number" data-f="gain" min="0" step="1" value="${c.gain}"></td>
+      <td class="reply"><input type="text" data-f="reply" value="${esc(c.reply)}"></td>
+      <td>${c.builtin ? '<span class="tag">default</span>' : '<span class="tag custom">custom</span>'}</td>
+      <td class="keep"><button class="small grey" data-act="copy">Copy</button></td>
+      <td class="keep"><button class="small red" data-act="del">Delete</button></td>
+    </tr>`).join('');
+}
+
+$('rows').addEventListener('input', e => {
+  const tr = e.target.closest('tr'), f = e.target.dataset.f; if (!tr || !f) return;
+  const c = list[+tr.dataset.i];
+  if (f === 'enabled') { c.enabled = e.target.checked; tr.className = c.enabled ? '' : 'off'; }
+  else if (f === 'gain') c.gain = e.target.value === '' ? '' : Number(e.target.value);
+  else c[f] = e.target.value;
+  status('Not saved yet.');
+});
+$('rows').addEventListener('click', e => {
+  const btn = e.target.closest('button'); if (!btn) return;
+  const i = +btn.closest('tr').dataset.i, c = list[i];
+  if (btn.dataset.act === 'copy') copy(nightbotFor(c), btn);
+  if (btn.dataset.act === 'del') {
+    if (!confirm('Delete ' + (c.chat || c.type) + '?' + (c.builtin ? ' (You can turn it off instead, or add it back later with "Add missing defaults back".)' : ''))) return;
+    list.splice(i, 1); render(); status('Not saved yet.');
+  }
+});
+
+function copy(text, btn) {
+  const done = () => { const t = btn.textContent; btn.textContent = 'Copied'; setTimeout(() => btn.textContent = t, 1200); };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, () => prompt('Copy this:', text));
+  else prompt('Copy this:', text);
+}
+
+async function load() {
+  status('Loading...');
+  try {
+    const r = await fetch('api/commands', { cache: 'no-store' });
+    const d = await r.json();
+    list = d.commands.map(c => Object.assign({}, c)); defaults = d.defaults || [];
+    render(); status('');
+  } catch (e) { status('Could not load the commands: ' + e.message, false); }
+}
+
+$('saveBtn').onclick = async () => {
+  const pw = $('adminPassword').value;
+  if (!pw) { status('Type the admin password first.', false); $('adminPassword').focus(); return; }
+  status('Saving...');
+  try {
+    const r = await fetch('api/commands', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Admin-Password': pw }, body: JSON.stringify({ commands: list }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) return status(d.error || ('Save failed (' + r.status + ').'), false);
+    list = d.commands.map(c => Object.assign({}, c)); render();
+    status('Saved. ' + list.length + ' commands are live now.', true);
+  } catch (e) { status('Save failed: ' + e.message, false); }
+};
+$('reloadBtn').onclick = () => { if (confirm('Throw away the changes you have not saved?')) load(); };
+$('defaultsBtn').onclick = () => {
+  let n = 0;
+  defaults.forEach(d => { if (!list.some(c => c.type === d.type)) { list.push(Object.assign({}, d)); n++; } });
+  render(); status(n ? n + ' default command(s) added back. Press Save to keep them.' : 'All the default commands are already in the list.', n ? undefined : true);
+};
+$('addBtn').onclick = () => {
+  let chat = $('newChat').value.trim().toLowerCase(), type = $('newType').value.trim().toLowerCase();
+  const gain = $('newGain').value === '' ? NaN : Number($('newGain').value), reply = $('newReply').value.trim() || 'posted: {type}';
+  if (chat && chat[0] !== '!') chat = '!' + chat;
+  if (!type && chat) type = chat.slice(1);
+  if (!/^[a-z0-9][a-z0-9 _-]{0,39}$/.test(type)) return status('The type needs 1-40 letters, numbers, spaces, - or _.', false);
+  if (chat && !/^![a-z0-9_-]{1,30}$/.test(chat)) return status('The chat command needs a ! and 1-30 letters, numbers, - or _.', false);
+  if (!Number.isInteger(gain) || gain < 0) return status('The max gain needs to be a whole number, 0 or more.', false);
+  if (list.some(c => c.type === type)) return status('There is already a command with the type "' + type + '".', false);
+  if (chat && list.some(c => c.chat === chat)) return status('There is already a ' + chat + ' command.', false);
+  list.push({ chat, type, gain, reply, enabled: true, builtin: false });
+  ['newChat', 'newType', 'newGain', 'newReply'].forEach(id => $(id).value = '');
+  render(); status('Added ' + (chat || type) + '. Press Save to keep it.');
+};
+
+function renderExtra() {
+  const S = server();
+  const items = [
+    ['!add', '$(user) $(urlfetch ' + S + '/postNewChannel/$(userid))'],
+    ['!rename', '$(user) $(urlfetch ' + S + '/rename/$(userid)?to=$(querystring))'],
+    ['!battle', '$(urlfetch ' + S + '/battle/$(userid)/$(querystring))'],
+    ['!subcount', "$(user) your subcount: $(eval const api = $(urlfetch json " + S + "/api/public/fakecounts/$(userid)); api.DataContents[5].value.followerCount.toLocaleString()||'none.')"],
+    ['!growth', "$(user) your growth: $(eval const api = $(urlfetch json " + S + "/api/public/fakecounts/$(userid)); api.DataContents[5].value.subGainMax.toLocaleString()||'none.')"],
+    ['!seconds', "$(user) Your Seconds growth: $(eval const api = $(urlfetch json " + S + "/api/public/fakecounts/$(userid)); (api.DataContents[5].value.subGainMax/8640).toLocaleString()||'none.')"],
+    ['!refresh', '$(urlfetch ' + S + '/refresh)   (set it to mods only)']
+  ];
+  $('extra').innerHTML = items.map(([n, t], i) => `<b>${n}</b><code>${esc(t)}</code><button class="small grey" data-x="${i}">Copy</button>`).join('');
+  $('extra').onclick = e => { const b = e.target.closest('button'); if (b) copy(items[+b.dataset.x][1].replace('   (set it to mods only)', ''), b); };
+}
+
+load(); renderExtra();
+</script>
+</body>
+</html>

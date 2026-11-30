@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <link rel="manifest" href="/lcme.webmanifest">
+  <title>LilianaAssets - FYSC Chart</title>
+  <link rel="icon" type="image/png" href="https://www.banner.yt/UC6SnTw5Tr3b6IoJhwNsQdvg/avatar" />
+  <link href="https://fonts.googleapis.com/css2?family=Arimo:ital,wght@0,400..700;1,400..700&family=Roboto:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
+
+  <style>
+    #cimage {
+      display: flex;
+    }
+    .grid-container {
+      display: inline-grid;
+      grid-template-columns: 1fr;
+      grid-template-rows: 1fr 1fr;
+      gap: 5px 5px;
+      grid-template-areas:
+        ". . . ."
+        ". . . ."
+        ". . . ."
+        ". . . ."
+        ". . . ."
+        ". . . ."
+        ". . . ."
+        ". . . ."
+        ". . . ."
+        ". . . .";
+      grid-auto-flow: column;
+    }
+    .gap-container {
+      position: absolute;
+      display: flex;
+      align-items: center;
+      background-color: transparent; 
+      pointer-events: none; 
+      transform: translate(0, -50%);
+      font-size: 20px;
+      font-weight: bold;
+      color: #2AA267;
+      z-index: 2000;
+      text-shadow: -2px -2px 0 white, 2px -2px 0 white, -2px 2px 0 white, 2px 2px 0 white;
+    }
+    .gap-arrow {
+      width: 55px;
+      height: 55px;
+      margin-left: 0;
+    }
+    .gap-arrow.shake {
+      animation: shake 0.5s infinite alternate ease-in-out;
+    }
+    @keyframes shake {
+      0% { transform: translate(0, 0) rotate(0deg); }
+      20% { transform: translate(-1px, -1px) rotate(0deg); }
+      40% { transform: translate(1px, 1px) rotate(0deg); }
+      60% { transform: translate(-1px, 1px) rotate(0deg); }
+      80% { transform: translate(1px, -1px) rotate(0deg); }
+      100% { transform: translate(0, 0) rotate(0deg); }
+    }
+    .battle-line {
+      position: absolute;
+      height: 6px;
+      background-color: white;
+      z-index: 1500;
+    }
+    .loading-spinner {
+      width: 120px;
+      height: 120px;
+      border: 6px solid rgba(255, 0, 230, 0.3);
+      border-top-color: #ffc7f5;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin: 0 auto 20px;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .loading-background {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-color: rgba(0, 0, 0, 0.85);
+      z-index: 9999;
+      opacity: 0.6;
+      transition: opacity 0.5s ease-out;
+    }
+    .odometer {
+      will-change: transform;
+      transform: translateZ(0);
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: 'tnum';
+      display: inline-block;
+      width: 250px;
+      text-align: left;
+      line-height: 1;
+      overflow: hidden;
+      vertical-align: middle;
+    }
+    .odometer .odometer-digit {
+      display: inline-block;
+      vertical-align: middle;
+      width: 0.6em;
+    }
+    .odometer .odometer-formatting-mark {
+      display: inline-block;
+      vertical-align: middle;
+    }
+  </style>
+  <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css" 
+        integrity="sha384-JcKb8q3iqJ61gNV9KGb8thSsNjpSL0n8PARn9HuZOnIxN0hoP+VmmDGMN5t9UJ0Z" crossorigin="anonymous">
+  <script src="https://gnzzy7.github.io/assets/odo.js"></script>
+  <link rel="stylesheet" href="themes/colored_2.css">
+  <title>livecounts.me - The best site for estimated counters!</title>
+  
+  <script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
+  <script src="https://unpkg.com/isotope-layout@3/dist/isotope.pkgd.min.js"></script>
+  
+</head>
+<body>
+
+  <div class="grid-container" id="channels"></div>
+
+  <script type="text/javascript">
+    $(document).ready(function() {
+      $('.grid-container').isotope({});
+    });
+
+    function isOnFire(number1, number2, byGain) {
+      return Math.abs(number1 - number2) >= byGain;
+    }
+
+    const excluded = ['RyanTheYT', 'YouTube Movies', 'Gaming', 'Music', 'Jarold', 'Orestas', 'Alex YT'];
+    var howManyChans = 49;
+    var top50List = [];
+
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function rgbaToHue(r, g, b, a) {
+      r /= 255;
+      g /= 255;
+      b /= 255;
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      let h = 0, s = 0, l = (max + min) / 2;
+      if (max !== min) {
+        const d = max - min;
+        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+        switch (max) {
+          case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+          case g: h = (b - r) / d + 2; break;
+          case b: h = (r - g) / d + 4; break;
+        }
+        h /= 6;
+      }
+      return Math.round(h * 360);
+    }
+
+// 1) Define MDM effect stages here - written by Stat Wars
+const fireStages = [
+  { threshold:   500, src: '/MDM/half_bar.png',      color: '#343434' },
+  { threshold:   850, src: '/MDM/full_bar.png',         color: '#343434' },
+  { threshold:   1000, src: '/MDM/orangefirefixed.gif',         color: '#343434' },
+  { threshold:   1500, src: '/MDM/redfirefixed.gif', color: 'white'   },
+  { threshold:   2250, src: '/MDM/red_fire.gif',  color: 'white'   },
+  { threshold:   2500, src: '/MDM/yellow_fire.gif',     color: 'white'   },
+  { threshold:   3500, src: '/MDM/redextremefire.gif', color: 'white'   },
+  { threshold:   5000, src: '/MDM/green_fire.gif',      color: 'white'   },
+  { threshold:   7500, src: '/MDM/blue_fire.gif',      color: 'white'   },
+  { threshold:   8250, src: '/MDM/purple_fire.gif',      color: 'white'   },
+  { threshold:   10000, src: '/MDM/rainbow.gif',      color: 'white'   },
+  { threshold:   12500, src: '/MDM/rainring.gif',      color: 'white'   },
+  { threshold:   15000, src: '/MDM/double_rainbow_ring.gif',      color: 'white'   },
+];
+
+function getFireStage(gainPerMinute) {
+  let chosen = fireStages[0];
+  for (let stage of fireStages) {
+    if (gainPerMinute >= stage.threshold) chosen = stage;
+  }
+  return chosen;
+}
+
+function fireSystem(element, elebox, gainPerMinute) {
+  // calculate flame size from per‑minute gain
+  let size2 = Math.min(Math.round(gainPerMinute / 5), 45);
+
+  // ensure box is positioned for absolute overlay
+  elebox.css({
+    position: 'relative',
+    overflow: 'visible'
+  });
+
+  // pick the right fire
+  const stage = getFireStage(gainPerMinute);
+
+  // build the style
+  const overlayStyle = `
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: ${size2}px;
+    height: 100%;
+    object-fit: cover;
+    z-index: 1;
+    pointer-events: none;
+  `;
+
+  // add or update the image
+  let overlay = elebox.find('.fire-overlay');
+  if (overlay.length) {
+    overlay.attr('src', stage.src).attr('style', overlayStyle);
+  } else {
+    elebox.append(`<img class="fire-overlay" src="${stage.src}" style="${overlayStyle}" />`);
+  }
+
+  // color the rank text
+  elebox.find('h4').css({
+    position: 'relative',
+    zIndex:     2,
+    color:      stage.color
+  });
+}
+
+// ----------------------------------------------------------------
+// gains per minute (gpm)
+// ----------------------------------------------------------------
+
+/**
+ * element: your jQuery element wrapper
+ * elebox: container where fire is rendered
+ * getTotalGain: a zero‐arg function that returns the current TOTAL gain
+ */
+function startMinuteFireMeter(element, elebox, getTotalGain) {
+  let lastSnapshot = getTotalGain();
+
+  // call immediately if you want an instant start:
+  const initialGain = 0; 
+  fireSystem(element, elebox, initialGain);
+
+  // every minute, compute how much “gain” accumulated
+  setInterval(() => {
+    const current = getTotalGain();
+    const delta   = current - lastSnapshot;
+    lastSnapshot = current;
+
+    // delta is the gain in the last 60 seconds
+    fireSystem(element, elebox, delta);
+  }, 60 * 1000);
+}
+
+
+    function formatDiff(diff) {
+      if (diff < 1000) return diff.toString();
+      return Number(diff / 1000).toPrecision(3).replace(/\.?0+$/, "") + "K";
+    }
+
+    function insertGapIcons() {
+      const container = document.getElementById('channels');
+      if (!container) return;
+      document.querySelectorAll('.gap-container, .battle-line').forEach(el => el.remove());
+      const channelItems = container.querySelectorAll('.channel-item');
+      if (!channelItems || channelItems.length < 2) return;
+      
+      for (let i = 0; i < channelItems.length - 1; i++) {
+        const currentElem = channelItems[i];
+        const nextElem = channelItems[i + 1];
+        
+        const currentCount = parseInt(currentElem.getAttribute('data-subscriber-count'), 10);
+        const nextCount = parseInt(nextElem.getAttribute('data-subscriber-count'), 10);
+        if (isNaN(currentCount) || isNaN(nextCount)) continue;
+        
+        let diff = Math.abs(currentCount - nextCount);
+        if (diff >= 1000000) continue;
+        
+        let diffText = formatDiff(diff);
+        let arrowSrc = nextCount > currentCount ? 'red_arrow_up.png' : '/MDM/lightning.png';
+        let arrowClass = arrowSrc === '/MDM/lightning.png' ? 'shake' : '';
+        let textColor = diff < 500000 ? 'red' : '';
+        
+        const currentImg = currentElem.querySelector('img');
+        const nextImg = nextElem.querySelector('img');
+        if (!currentImg || !nextImg) continue;
+        
+        const rect1 = currentImg.getBoundingClientRect();
+        const rect2 = nextImg.getBoundingClientRect();
+        const containerRect = container.getBoundingClientRect();
+        
+        let offsetX, offsetY, lineWidth;
+        const isNewRow = Math.abs(rect1.top - rect2.top) > 10;
+        if (isNewRow) {
+          offsetX = (rect2.left + rect2.right) / 2 - containerRect.left;
+          offsetY = rect2.top - containerRect.top + rect2.height / 2;
+          lineWidth = rect2.width;
+        } else {
+          offsetX = (rect1.right + rect2.left) / 2 - containerRect.left;
+          offsetY = (rect1.top + rect1.bottom) / 2 - containerRect.top;
+          lineWidth = Math.abs(rect2.left - rect1.right);
+        }
+        
+        const gapContainer = document.createElement('div');
+        gapContainer.className = 'gap-container';
+        gapContainer.style.left = `${offsetX}px`;
+        gapContainer.style.top = `${offsetY}px`;
+        gapContainer.innerHTML = `
+          <img class="gap-arrow ${arrowClass}" src="${arrowSrc}" alt="gap">
+          <span class="gap-text" style="margin-left: 10px; color: ${textColor};">${diffText}</span>
+        `;
+        container.appendChild(gapContainer);
+        
+        const battleLine1 = document.createElement('div');
+        battleLine1.className = 'battle-line';
+        battleLine1.style.width = `120px`;
+        battleLine1.style.left = `${offsetX - 60}px`;
+        battleLine1.style.top = `${offsetY - 3}px`;
+        container.appendChild(battleLine1);
+        
+        const battleLine2 = document.createElement('div');
+        battleLine2.className = 'battle-line';
+        battleLine2.style.width = `70px`;
+        battleLine2.style.backgroundColor = 'green';
+        battleLine2.style.left = `${offsetX - 135}px`;
+        battleLine2.style.top = `${offsetY - 3}px`;
+        container.appendChild(battleLine2);
+        
+        const battleLine3 = document.createElement('div');
+        battleLine3.className = 'battle-line';
+        battleLine3.style.width = `255px`;
+        battleLine3.style.backgroundColor = '#D0CCCD';
+        battleLine3.style.left = `${offsetX + 65}px`;
+        battleLine3.style.top = `${offsetY - 3}px`;
+        container.appendChild(battleLine3);
+        
+        setInterval(() => {
+          const currCount = parseInt(currentElem.getAttribute('data-subscriber-count'), 10);
+          const nxtCount = parseInt(nextElem.getAttribute('data-subscriber-count'), 10);
+          const newDiff = Math.abs(currCount - nxtCount);
+          const gapTextElem = gapContainer.querySelector('.gap-text');
+          gapTextElem.textContent = formatDiff(newDiff);
+        }, 5000);
+      }
+    }
+
+    const baseInterval = 60000;
+    const rankingFactor = 1000;
+    let pendingUpdates = [];
+    let isProcessing = false;
+
+    function calculateUpdateIntervalByRank(rank) {
+      return Math.max(1000, rankingFactor / rank) + Math.random() * 500;
+    }
+    function calculateUpdateInterval(subscribers) {
+      return baseInterval / (subscribers / 1000) + Math.random() * 15000;
+    }
+
+    function processBatchUpdates() {
+      if (isProcessing || pendingUpdates.length === 0) return;
+      isProcessing = true;
+      
+      requestAnimationFrame(() => {
+        const batch = pendingUpdates.splice(0, 5);
+        batch.forEach(update => {
+          update.odo.update(update.count);
+          highlightElement('#f7f7f7', $('#' + update.cid), 200);
+        });
+        
+        isProcessing = false;
+        if (pendingUpdates.length > 0) {
+          setTimeout(processBatchUpdates, 50);
+        }
+      });
+    }
+
+    function editChannel(cid, count) {
+      var ind = top50List.findIndex(chan => chan.cid == cid);
+      if (ind != -1) {
+        if (isOnFire(count, top50List[ind].lastSubs, 500)) {
+          fireSystem($("#cname-" + cid), $("#rankinginfobox-" + cid), Math.abs(count - top50List[ind].lastSubs));
+          top50List[ind].isFire = true;
+        }
+        const currentTime = new Date().getTime();
+        if (!top50List[ind].lastUpdateTime) {
+          top50List[ind].lastUpdateTime = currentTime;
+          top50List[ind].updateInterval = Math.abs((calculateUpdateInterval(count) + calculateUpdateIntervalByRank(top50List[ind].rank)));
+        }
+        if (currentTime >= (top50List[ind].lastUpdateTime + top50List[ind].updateInterval) && top50List[ind].lastSubs != count) {
+          pendingUpdates.push({
+            cid: cid,
+            odo: top50List[ind].odo,
+            count: count
+          });
+          
+          if (top50List[ind - 1] && (top50List[ind].lastSubs - top50List[ind - 1].lastSubs) > 0) {
+            window.location.reload();
+          }
+          
+          processBatchUpdates();
+          top50List[ind].lastSubs = count;
+          top50List[ind].lastUpdateTime = currentTime;
+          top50List[ind].updateInterval = Math.abs((calculateUpdateInterval(count) + calculateUpdateIntervalByRank(top50List[ind].rank)));
+        }
+      }
+    }
+
+    var i = 0;
+    function random(from, to) {
+      return Math.floor(Math.random() * (to - from)) + from;
+    }
+
+    let gapIconsTimeout;
+    function debouncedInsertGapIcons() {
+      clearTimeout(gapIconsTimeout);
+      gapIconsTimeout = setTimeout(() => {
+        insertGapIcons();
+      }, 250);
+    }
+
+    function updatet() {
+      var currhour = new Date().getHours();
+      if (typeof Hour !== "undefined" && Hour != currhour) {
+        window.location.reload();
+      }
+      $.getJSON('/checkForRefresh', function (d) {
+        if (d.isRefreshing === true) {
+          window.location.reload();
+        }
+      });
+      $.getJSON('/top50_youtube_hexzd/live?akey=fysc-local-key&skey=fysc-local-secret', function (d) {
+        for (var [a, b] of Object.entries(d)) {
+          var user = b;
+          if (top50List.findIndex(userlist => userlist.cid == user.cid) >= 0) {
+            editChannel(b.cid, b.subscriberCountRealEst);
+          }
+        }
+      });
+      debouncedInsertGapIcons();
+    }
+
+    function highlightElement(color, element, timer) {
+      const background = $('<div class="rounded"></div>');
+      background.css({
+        'background-color': color,
+        'position': 'relative',
+        'top': '-88px',
+        'height': '83px',
+        'width': '383px',
+        'padding': '0px',
+        'float': 'left',
+        'opacity': '10%'
+      });
+      background.appendTo(element);
+      background.fadeIn(timer);
+      setTimeout(function () {
+        background.fadeOut(timer);
+      }, timer);
+      return true;
+    }
+
+    function loadChans() {
+      var loadingBg = $('<div class="loading-background"></div>');
+      var spinner = $('<div class="loading-spinner"></div>');
+      var watermark = $('<img src="/watermark.jpg" style="width: 200px; margin-top: 20px; opacity: 1;">');
+      var zmStatsElement = $('<div id="zm-stats" style="color: white; font-family: Gotham, sans-serif; text-shadow: -1px -1px 0 black, 1px -1px 0 black, -1px 1px 0 black, 1px 1px 0 black;"></div>');
+      
+      zmStatsElement.append(spinner).append(watermark);
+      $('body').append(loadingBg).append(zmStatsElement);
+
+      // Loading will fade out 4 seconds after chart finishes loading
+
+      zmStatsElement.css({
+        'opacity': '100',
+        'position': 'absolute',
+        'top': '40%',
+        'left': '50%',
+        'transform': 'translate(-50%, -50%)',
+        'z-index': '10000'
+      });
+      
+      $.getJSON('/top50_youtube_hexzd/live?akey=fysc-local-key&skey=fysc-local-secret', function (d) {
+        d.sort((a, b) =>
+          Math.round(b.subscriberCountRealEst) - Math.round(a.subscriberCountRealEst)
+        );
+        (async function () {
+          for (var [a, b] of Object.entries(d)) {
+            var user = b;
+            if (i > howManyChans) {
+              i = 0;
+              break;
+            }
+            if (excluded.findIndex(yter => yter == user.cname) === -1) {
+              if (i < 9) {
+                $("#channels").append('<div style="height:83px;width:383px;background:hsl(246 0% 13.5%);border: 2px solid white;display:flex;align-items:center;" id="hola-' + user.cid + '" class="rounded channel-item" data-subscriber-count="' + user.subscriberCountRealEst + '"><div style="padding:10px;"><div id="rankinginfobox-' + user.cid + '" style="height:75px;width:35px;background-color:transparent;border-radius:4px;display:flex;align-items:center;justify-content:center;"><h4 id="rankinginfotext-' + user.cid + '" style="color:white;margin:0;font-family:Roboto;font-weight:bold;">' + ((i + 1).toString().padStart(2, '0')) + '</h4></div></div><div class="chan" id="' + user.cid + '" style="display:flex;align-items:center;flex:1;"><div id="img' + user.cid + '"><img class="rounded" id="cimage" src="' + user.cimage + '" style="display:block;" width="76" height="76"/></div><div style="margin-left:10px;flex:1;display:flex;flex-direction:column;justify-content:center;"><h5 class="card-title" id="cname-' + user.cid + '" style="font-family:Arimo;font-weight:lighter;font-size:17px;margin:0 0 5px 0;color:white;">' + user.cname.substring(0, 21) + '</h5><div class="odometer odometer-theme-minimal" id="odo-' + user.cid + '" style="font-size:28.0px;color:white;">0</div></div></div>');
+              } else {
+                $("#channels").append('<div style="height:83px;width:383px;background:hsl(246 0% 13.5%);;border: 2px solid white;display:flex;align-items:center;" id="hola-' + user.cid + '" class="rounded channel-item" data-subscriber-count="' + user.subscriberCountRealEst + '"><div style="padding:10px;"><div id="rankinginfobox-' + user.cid + '" style="height:75px;width:35px;background-color:transparent;border-radius:4px;display:flex;align-items:center;justify-content:center;"><h4 id="rankinginfotext-' + user.cid + '" style="color:white;margin:0;font-family:Roboto;font-weight:bold;">' + ((i + 1).toString().padStart(2, '0')) + '</h4></div></div><div class="chan" id="' + user.cid + '" style="display:flex;align-items:center;flex:1;"><div id="img' + user.cid + '"><img class="rounded" id="cimage" src="' + user.cimage + '" style="display:block;" width="76" height="76"/></div><div style="margin-left:10px;flex:1;display:flex;flex-direction:column;justify-content:center;"><h5 class="card-title" id="cname-' + user.cid + '" style="font-family:Arimo;font-weight:lighter;font-size:17px;margin:0 0 5px 0;color:white;">' + user.cname.substring(0, 21) + '</h5><div class="odometer odometer-theme-minimal" id="odo-' + user.cid + '" style="font-size:28.0px;color:white;">0</div></div></div>');
+              }
+              var el = document.getElementById('odo-' + user.cid);
+              top50List.push({
+                cid: user.cid, 
+                rank: (i + 1), 
+                nextUpdate: (Date.now() + 1000), 
+                lastSubs: user.subscriberCountRealEst, 
+                odo: new Odometer({
+                  el: el,
+                  value: user.subscriberCountRealEst
+                })
+              });
+              i++;
+              $('#hola-' + user.cid).css('opacity', '0').show().animate({ opacity: '0.3' }, 300)
+                .animate({ opacity: '0.2' }, 300)
+                .animate({ opacity: '0.15' }, 300)
+                .animate({ opacity: '0.55' }, 500)
+                .animate({ opacity: '0.35' }, 300)
+                .animate({ opacity: '0.60' }, 300)
+                .animate({ opacity: '1' }, 900);
+              await sleep(50);
+            }
+          }
+          // Wait for all animations to complete (2.9s for last channel + 1.5s buffer), then fade out loading screen
+          setTimeout(function() {
+            loadingBg.animate({ 'opacity': '0' }, 500, function() {
+              $(this).fadeOut(500, function() { $(this).remove(); });
+            });
+            spinner.animate({ 'opacity': '0' }, 500, function() {
+              $(this).fadeOut(500, function() { $(this).remove(); });
+            });
+            watermark.animate({ 'opacity': '0' }, 500, function() {
+              $(this).fadeOut(500, function() { $(this).remove(); });
+            });
+            $('#zm-stats').animate({ 
+              'font-size': '70px',
+              'opacity': '0',
+              'transform': 'rotate(360deg)'
+            }, 1900);
+          }, 4400);
+          setTimeout(insertGapIcons, 1500);
+        })();
+      });
+      $('.grid-container').isotope({});
+    }
+    
+    window.onload = () => {
+      loadChans();
+      setInterval(updatet, 2000);
+      window.addEventListener('resize', debouncedInsertGapIcons);
+    }
+  </script>
+</body>
+</html>

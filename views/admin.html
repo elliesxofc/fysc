@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FYSC Admin Panel</title>
+    <style>
+        body {
+            background-color: black;
+            color: white;
+            font-family: Arial, sans-serif;
+            display: flex;
+            justify-content: flex-start;
+            align-items: flex-start;
+            min-height: 100vh;
+            padding: 20px;
+            margin: 0;
+            box-sizing: border-box;
+        }
+        .container {
+            margin-right: 20px;
+        }
+        .input-container {
+            margin-bottom: 20px;
+        }
+        label {
+            display: inline-block;
+            min-width: 215px;
+        }
+        input[type="text"], input[type="password"] {
+            padding: 10px;
+            margin-right: 10px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            width: 200px;
+            background-color: #333;
+            color: white;
+        }
+        button, .link-button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            background-color: #007BFF;
+            color: white;
+            cursor: pointer;
+            font-size: 14px;
+            text-decoration: none;
+            display: inline-block;
+        }
+        button:hover, .link-button:hover {
+            background-color: #0056b3;
+        }
+        .spacer {
+            height: 1px;
+            background-color: white;
+            margin: 10px;
+        }
+        .hint {
+            color: #aaa;
+            font-size: 13px;
+            margin-top: 6px;
+        }
+    </style>
+    <!-- Include jQuery -->
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+</head>
+<body>
+<div class="container">
+    <div class="input-container">
+        <label for="adminPassword">Admin password:</label>
+        <input type="password" id="adminPassword" placeholder="from adminConfig.json" autocomplete="current-password">
+        <a class="link-button" href="commands.html">Commands hub &rarr;</a>
+        <div class="hint">Set it in adminConfig.json next to server.js ("adminPassword"). It stays in this tab only.</div>
+    </div>
+
+    <div class="spacer"></div>
+
+    <div class="input-container">
+        <label for="channelId">Change User Username:</label>
+        <input type="text" id="channelId" placeholder="Channel ID">
+        <input type="text" id="newUsername" placeholder="Change name to">
+        <button onclick="changeUsername()">Confirm</button>
+    </div>
+
+    <div class="spacer"></div>
+
+    <div class="input-container">
+        <button onclick="refreshChart()">Refresh Chart Globally</button>
+    </div>
+
+    <div class="spacer"></div>
+
+    <div class="input-container">
+        <label for="subCountChannelId">Set User Subcount:</label>
+        <input type="text" id="subCountChannelId" placeholder="Channel ID">
+        <input type="text" id="subCount" placeholder="Subcount">
+        <button onclick="setSubcount()">Confirm</button>
+    </div>
+
+    <div class="spacer"></div>
+
+    <div class="input-container">
+        <label for="growthChannelId">Set User Growth(glitchy):</label>
+        <input type="text" id="growthChannelId" placeholder="Channel ID">
+        <input type="text" id="subGain" placeholder="Sub Gain Amount">
+        <button onclick="setGrowth()">Confirm</button>
+    </div>
+
+    <div class="spacer"></div>
+
+    <div class="input-container">
+        <label for="removeChannelId">Remove Channel:</label>
+        <input type="text" id="removeChannelId" placeholder="Channel ID">
+        <button onclick="removeChannel()">Confirm</button>
+    </div>
+
+    <div class="spacer"></div>
+
+    <div class="input-container">
+        <label for="addChannelId">Add Channel:</label>
+        <input type="text" id="addChannelId" placeholder="Channel ID">
+        <button onclick="addChannel()">Confirm</button>
+    </div>
+</div>
+
+<script>
+    // The admin password is typed in once and kept for this tab only.
+    const pw = document.getElementById('adminPassword');
+    try { pw.value = sessionStorage.getItem('fyscAdminPassword') || ''; } catch (e) {}
+    pw.addEventListener('input', () => { try { sessionStorage.setItem('fyscAdminPassword', pw.value); } catch (e) {} });
+    function getAdminSecret() {
+        if (!pw.value) { alert('Type the admin password first.'); pw.focus(); return null; }
+        return pw.value;
+    }
+
+    function changeUsername() {
+        const channelId = document.getElementById('channelId').value.trim();
+        const newUsername = document.getElementById('newUsername').value;
+
+        if (channelId && newUsername) {
+            const url = `rename/${encodeURIComponent(channelId)}?to=${encodeURIComponent(newUsername)}`;
+            fetch(url)
+                .then(response => response.text())
+                .then(data => {
+                    alert('Username changed successfully: ' + data);
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('Failed to change username.');
+                });
+        } else {
+            alert('Please enter both Channel ID and new username.');
+        }
+    }
+
+    function refreshChart() {
+        const url = 'refresh';
+        fetch(url)
+            .then(response => response.text())
+            .then(data => {
+                alert('Chart refreshed successfully: ' + data);
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Failed to refresh chart.');
+            });
+    }
+
+    function setSubcount() {
+        const channelId = document.getElementById('subCountChannelId').value.trim();
+        const subCount = document.getElementById('subCount').value.trim();
+
+        if (channelId && subCount) {
+            const secretCode = getAdminSecret();
+            if (!secretCode) return;
+
+            $.post({
+                url: 'channel/postAudit',
+                data: {
+                    cid: channelId,
+                    confirmed: "set",
+                    howMuch: subCount,
+                    secretCode: secretCode
+                }
+            })
+            .done(function(data) {
+                if (data === 'wtf') return alert('Wrong admin password.');
+                alert('Subcount set successfully: ' + JSON.stringify(data));
+            })
+            .fail(function(error) {
+                console.error('Error:', error);
+                alert('Failed to set subcount.');
+            });
+        } else {
+            alert('Please enter both Channel ID and subcount.');
+        }
+    }
+
+    function setGrowth() {
+        const channelId = document.getElementById('growthChannelId').value.trim();
+        const subGain = document.getElementById('subGain').value.trim();
+
+        if (channelId && subGain) {
+            const secretCode = getAdminSecret();
+            if (!secretCode) return;
+
+            $.post({
+                url: 'api/public/fakecounts/postSubGain',
+                data: {
+                    cid: channelId,
+                    setGain: "set",
+                    subGain: subGain,
+                    secretCode: secretCode
+                }
+            })
+            .done(function(data) {
+                alert('Growth set successfully: ' + JSON.stringify(data));
+            })
+            .fail(function(error) {
+                console.error('Error:', error);
+                alert(error.status === 401 ? 'Wrong admin password.' : 'Failed to set growth.');
+            });
+        } else {
+            alert('Please enter both Channel ID and sub gain amount.');
+        }
+    }
+
+    function removeChannel() {
+        const channelId = document.getElementById('removeChannelId').value.trim();
+
+        if (channelId) {
+            if (!confirm('Reset ' + channelId + ' to 0 subs and 0 growth?')) return;
+            const url = `removeChannel/${encodeURIComponent(channelId)}`;
+            fetch(url)
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Network response was not ok: ' + response.statusText);
+                    }
+                    return response.text();
+                })
+                .then(data => {
+                    alert(data === '...' ? 'That channel is not in the system.' : 'Channel removed successfully: ' + data);
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('Failed to remove channel: ' + error.message);
+                });
+        } else {
+            alert('Please enter a Channel ID to remove.');
+        }
+    }
+
+    function addChannel() {
+        const channelId = document.getElementById('addChannelId').value.trim();
+
+        if (channelId) {
+            const url = `postNewChannel/${encodeURIComponent(channelId)}`;
+            fetch(url)
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Network response was not ok: ' + response.statusText);
+                    }
+                    return response.text();
+                })
+                .then(data => {
+                    alert('Channel added successfully: ' + data);
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('Failed to add channel: ' + error.message);
+                });
+        } else {
+            alert('Please enter a Channel ID to add.');
+        }
+    }
+</script>
+</body>
+</html>

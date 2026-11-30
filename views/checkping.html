@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Ping Test</title>
+  <!-- Link to the Odometer.js library -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/odometer.js/0.4.8/themes/odometer-theme-default.min.css">
+
+  <style>
+    /* Custom styles for the ping time display */
+    body {
+      font-family: 'Gotham', sans-serif; /* Change font to Gotham */
+    }
+
+    h1 {
+      font-size: 40px; /* Increase header font size */
+    }
+
+    .odometer {
+      font-size: 72px; /* Increase odometer font size */
+    }
+  </style>
+</head>
+<body>
+  <h1>Ping Test</h1>
+  <p>Ping time: <span class="odometer" id="pingTime">Calculating...</span></p>
+
+  <!-- Link to the Odometer.js library -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/odometer.js/0.4.8/odometer.min.js"></script>
+
+  <script>
+    // Function to fetch ping time from server
+    function fetchAndUpdatePingTime() {
+      fetch('/ping')
+        .then(response => response.json())
+        .then(data => {
+          const pingTime = data.ping;
+          // Initialize and update the odometer with the ping time
+          const odometer = new Odometer({
+            el: document.getElementById('pingTime'),
+            value: 0, // Initial value
+            format: '(,ddd)', // Odometer format for thousand separators
+            theme: 'default' // Theme for the odometer
+          });
+          odometer.update(pingTime); // Update the odometer with the ping time
+        })
+        .catch(error => {
+          console.error('Error fetching ping time:', error);
+          document.getElementById('pingTime').textContent = 'Error fetching ping';
+        });
+    }
+
+    // Fetch and update ping time initially on page load
+    fetchAndUpdatePingTime();
+
+    // Function to fetch ping time every 2100 milliseconds
+    setInterval(fetchAndUpdatePingTime, 2100);
+  </script>
+</body>
+</html>

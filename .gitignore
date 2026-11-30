@@ -1,0 +1,27 @@
+# installed packages (run "npm i")
+node_modules/
+node_modules.zip
+
+# your own data -- the server creates these on first run
+fakecounts_data.json
+Keys.json
+ytkeys.json
+verifyKeys.json
+adminConfig.json
+commands.json
+commands.json.tmp
+data.json
+data_promotions.json
+data_tiktok.json
+history_data.json
+roblox-items-data.json
+userids.json
+userChannels.json
+ds.json
+
+# editor / OS junk and logs
+.vs/
+.vscode/
+*.log
+Thumbs.db
+.DS_Store

@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Loading Animation</title>
+  <style>
+    /* Fonts from Google Fonts */
+    @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@900&display=swap');
+
+    .loader {
+      border: 8px solid rgba(255, 255, 255, 0.7); /* White with transparency */
+      border-top: 8px solid #282828; /* Blue */
+      border-radius: 50%;
+      width: 80px; /* Increased size */
+      height: 80px; /* Increased size */
+      animation: spin 2s linear infinite; /* Only the spinning animation */
+      margin: 20px auto;
+      position: relative;
+    }
+
+    .loading-text {
+      font-family: 'Roboto', sans-serif;
+      font-weight: 900;
+      color: white;
+      text-align: center;
+      animation: fadeIn 2s ease-in-out infinite; /* Fade-in animation */
+      font-size: 24px; /* Increased font size */
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    @keyframes fadeIn {
+      0%, 100% { opacity: 0; }
+      50% { opacity: 1; }
+    }
+
+    body {
+      background-color: rgba(0, 0, 0, 0.8); /* Semi-transparent dark background */
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="loader"></div>
+  <div class="loading-text">
+    Loading..
+  </div>
+</body>
+</html>

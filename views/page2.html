@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Redirecting...</title>
+  <style>
+    /* Styles for the text */
+    body {
+      font-family: 'Gotham', sans-serif;
+      background-color: transparent; /* Set page background to transparent */
+    }
+
+    #textAnimation {
+      font-size: 24px;
+      text-align: center;
+      color: white; /* Set text color to white */
+      opacity: 0; /* Initially hidden */
+      animation: fadeIn 1s forwards, fadeOut 1s forwards 24s; /* Fade in and fade out animations */
+    }
+
+    /* Keyframes for fadeIn and fadeOut animations */
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+      }
+      to {
+        opacity: 1;
+      }
+    }
+
+    @keyframes fadeOut {
+      from {
+        opacity: 1;
+      }
+      to {
+        opacity: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="textAnimation">
+    <h1>Like goal: 150 - Sub goal: 2.1K</h1>
+  </div>
+
+  <script>
+    // Show the text animation
+    document.addEventListener("DOMContentLoaded", function() {
+      document.getElementById('textAnimation').style.opacity = '1';
+    });
+
+    // Redirect after 25 seconds
+    setTimeout(function() {
+      window.location.href = "/page1.html";
+    }, 25000); // 25 seconds
+  </script>
+  
+  <!-- Meta refresh tag for redirection -->
+  <meta http-equiv="refresh" content="25;URL='/page1.html'">
+</body>
+</html>

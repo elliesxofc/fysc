@@ -1,0 +1,65 @@
+FYSC - NIGHTBOT COMMANDS
+========================
+
+Replace YOUR-SERVER with the public address of your FYSC server
+(for example https://fysc.yourdomain.com). Nightbot can't reach localhost.
+
+How much each command can give, its reply, and whether it's on are all set in
+commands.html (http://localhost:3333/commands.html), not in Nightbot.
+So the URLs end with a slash, with no number:
+
+    /post/$(userid)/video/          <- new
+    /post/$(userid)/video/180000    <- old, still works, but the number is ignored
+
+commands.html also has a Copy button next to every command that gives you the
+exact line to paste into Nightbot with your server address filled in.
+
+
+DEFAULT COMMANDS  (max gain in brackets = the default in commands.html)
+----------------
+
+!video      $(user) $(urlfetch YOUR-SERVER/post/$(userid)/video/)              [180,000]
+!short      $(user) $(urlfetch YOUR-SERVER/post/$(userid)/short/)              [200,000]
+!viral      $(user) $(urlfetch YOUR-SERVER/post/$(userid)/viral video/)        [200,000]
+!trending   $(user) $(urlfetch YOUR-SERVER/post/$(userid)/trending video/)     [190,000]
+!news       $(user) $(urlfetch YOUR-SERVER/post/$(userid)/news video/)         [200,000]
+!sponsor    $(user) $(urlfetch YOUR-SERVER/post/$(userid)/sponsor video/)      [190,000]
+!song       $(user) $(urlfetch YOUR-SERVER/post/$(userid)/banger song/)        [197,000]
+!meme       $(user) $(urlfetch YOUR-SERVER/post/$(userid)/meme/)               [210,000]
+!post       $(user) $(urlfetch YOUR-SERVER/post/$(userid)/community post/)     [120,000]
+!album      $(user) $(urlfetch YOUR-SERVER/post/$(userid)/album/)              [115,000]
+!podcast    $(user) $(urlfetch YOUR-SERVER/post/$(userid)/podcast/)            [67,890]
+!flex       $(user) $(urlfetch YOUR-SERVER/post/$(userid)/flex/)               [45,678]
+!collab     $(user) $(urlfetch YOUR-SERVER/post/$(userid)/collab/)             [98,765]
+!ad         $(user) $(urlfetch YOUR-SERVER/post/$(userid)/ad/)                 [34,567]
+!live       $(user) $(urlfetch YOUR-SERVER/post/$(userid)/live/)               [100,500]
+!commentary $(user) $(urlfetch YOUR-SERVER/post/$(userid)/news/)               [140,500]
+!trend      $(user) $(urlfetch YOUR-SERVER/post/$(userid)/trending/)           [160,500]
+!christmas  $(user) $(urlfetch YOUR-SERVER/post/$(userid)/christmas/)          [120,500]
+!santa      $(user) $(urlfetch YOUR-SERVER/post/$(userid)/santa/)              [220,500]
+
+Commands that don't give subs:
+
+!add        $(user) $(urlfetch YOUR-SERVER/postNewChannel/$(userid))
+!rename     $(user) $(urlfetch YOUR-SERVER/rename/$(userid)?to=$(querystring))
+!battle     $(urlfetch YOUR-SERVER/battle/$(userid)/$(querystring))
+!subcount   $(user) your subcount: $(eval const api = $(urlfetch json YOUR-SERVER/api/public/fakecounts/$(userid)); api.DataContents[5].value.followerCount.toLocaleString()||'none.')
+!growth     $(user) your growth: $(eval const api = $(urlfetch json YOUR-SERVER/api/public/fakecounts/$(userid)); api.DataContents[5].value.subGainMax.toLocaleString()||'none.')
+!seconds    $(user) Your Seconds growth: $(eval const api = $(urlfetch json YOUR-SERVER/api/public/fakecounts/$(userid)); (api.DataContents[5].value.subGainMax/8640).toLocaleString()||'none.')
+!refresh    $(urlfetch YOUR-SERVER/refresh)          (set it to "Moderator" user level)
+!fyscurl    $(user) here's your FYSC counters URL: https://livecounts.lol/fysc/$(userid)
+
+
+CUSTOM COMMAND  (example)
+--------------
+
+1. Open commands.html, type the admin password, and under "Add a custom command" fill in:
+       Chat command: !stream     Type: stream     Max gain: 150000     Reply: just went live on stream! (+{gain})
+   then press Add and Save.
+
+2. In Nightbot, add the command !stream with this message:
+
+!stream     $(user) $(urlfetch YOUR-SERVER/post/$(userid)/stream/)
+
+   {type} in a reply is replaced with the type, {gain} with how many subs that use gave.
+   A type can have spaces (like "banger song"); Nightbot sends them fine.
