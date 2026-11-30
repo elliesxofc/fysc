@@ -7995,7 +7995,9 @@ function AuditCounters() {
 // now crashes into handleFatal's restart/alert path instead of fastify
 // quietly carrying on with nothing listening.
 const PORT = process.env.PORT || 3333;
-const server = app.listen(PORT, "0.0.0.0", () => {
+// HOST=127.0.0.1 (set by npm run live) = only this PC can reach the server; the built-in proxy is the way in.
+const HOST = process.env.HOST || "0.0.0.0";
+const server = app.listen(PORT, HOST, () => {
   console.log("FYSC is running on http://localhost:" + PORT);
   //checkApiKeys();
   //UpdateDaemon3();

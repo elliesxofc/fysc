@@ -7,6 +7,7 @@
     "start": "node server.js",
     "live": "node tunnel.js --with-server",
     "tunnel": "node tunnel.js",
+    "proxy": "node proxy.js",
     "bot": "node fyscabot.js"
   },
   "author": "",

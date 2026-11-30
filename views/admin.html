@@ -1,286 +1,281 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FYSC Admin Panel</title>
-    <style>
-        body {
-            background-color: black;
-            color: white;
-            font-family: Arial, sans-serif;
-            display: flex;
-            justify-content: flex-start;
-            align-items: flex-start;
-            min-height: 100vh;
-            padding: 20px;
-            margin: 0;
-            box-sizing: border-box;
-        }
-        .container {
-            margin-right: 20px;
-        }
-        .input-container {
-            margin-bottom: 20px;
-        }
-        label {
-            display: inline-block;
-            min-width: 215px;
-        }
-        input[type="text"], input[type="password"] {
-            padding: 10px;
-            margin-right: 10px;
-            border: 1px solid #ccc;
-            border-radius: 5px;
-            width: 200px;
-            background-color: #333;
-            color: white;
-        }
-        button, .link-button {
-            padding: 10px 20px;
-            border: none;
-            border-radius: 5px;
-            background-color: #007BFF;
-            color: white;
-            cursor: pointer;
-            font-size: 14px;
-            text-decoration: none;
-            display: inline-block;
-        }
-        button:hover, .link-button:hover {
-            background-color: #0056b3;
-        }
-        .spacer {
-            height: 1px;
-            background-color: white;
-            margin: 10px;
-        }
-        .hint {
-            color: #aaa;
-            font-size: 13px;
-            margin-top: 6px;
-        }
-    </style>
-    <!-- Include jQuery -->
-    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FYSC Admin Panel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0b0c0f; --surface: #16181d; --surface-2: #1d2026; --border: #2a2d34;
+    --text: #f2f3f5; --text-dim: #9aa0ab; --accent: #6366f1; --accent-hover: #4f46e5;
+    --danger: #ef4444; --success: #22c55e; --warn: #f59e0b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh;
+    background: radial-gradient(circle at 20% -10%, #1c1f2e, var(--bg) 55%);
+    color: var(--text); font-family: 'Inter', system-ui, -apple-system, sans-serif; padding: 40px 24px 80px;
+  }
+  .page { max-width: 900px; margin: 0 auto; }
+  header.top { margin-bottom: 28px; display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+  header.top h1 { font-size: 24px; margin: 0 0 6px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+  header.top p { margin: 0; color: var(--text-dim); font-size: 14px; }
+  .badge-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); box-shadow: 0 0 0 3px rgba(34,197,94,.15); display: inline-block; flex-shrink: 0; }
+  code { background: var(--surface-2); border: 1px solid var(--border); padding: 1px 6px; border-radius: 5px; font-size: 12px; color: #c7cbd3; font-family: Consolas, 'SF Mono', monospace; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 12px; transition: border-color .2s; }
+  .card:hover { border-color: #3a3e47; }
+  .card-icon { width: 34px; height: 34px; border-radius: 10px; background: var(--surface-2); display: flex; align-items: center; justify-content: center; color: var(--accent); font-size: 16px; font-weight: 700; }
+  .card h2 { font-size: 15px; margin: 0; font-weight: 600; }
+  .card p.desc { margin: 0; font-size: 12.5px; color: var(--text-dim); line-height: 1.45; }
+  .card .spacer { flex: 1; }
+  .connect { margin-bottom: 20px; border-color: #3a3660; background: linear-gradient(180deg, #1b1930, var(--surface)); }
+  .connect .card-icon { color: #a5b4fc; background: #2a2650; }
+  .danger-card .card-icon { color: #ff8f8f; background: #2a1616; }
+
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  label.field-label { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-dim); font-weight: 600; }
+  input[type=text], input[type=password] {
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;
+    color: var(--text); font-size: 14px; font-family: inherit; width: 100%; outline: none; transition: border-color .15s, box-shadow .15s;
+  }
+  input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(99,102,241,.2); }
+  input::placeholder { color: #5b606b; }
+
+  button.btn, a.btn {
+    margin-top: 4px; border: none; border-radius: 8px; padding: 10px 16px; background: var(--accent); color: #fff;
+    font-weight: 600; font-size: 13.5px; font-family: inherit; cursor: pointer; display: inline-flex; align-items: center;
+    justify-content: center; gap: 8px; transition: background .15s, transform .1s; text-decoration: none; white-space: nowrap;
+  }
+  button.btn:hover, a.btn:hover { background: var(--accent-hover); }
+  button.btn:active { transform: scale(.97); }
+  button.btn:disabled { opacity: .6; cursor: not-allowed; transform: none; }
+  a.btn.ghost { background: transparent; border: 1px solid var(--border); color: var(--text-dim); margin-top: 0; }
+  a.btn.ghost:hover { background: var(--surface-2); color: var(--text); }
+  button.btn.danger { background: #3a1414; color: #ff8f8f; border: 1px solid #5c1f1f; }
+  button.btn.danger:hover { background: #4a1818; }
+  .spinner { width: 13px; height: 13px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); border-top-color: #fff; animation: spin .7s linear infinite; flex-shrink: 0; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  #pwState { font-size: 12px; color: var(--text-dim); display: flex; align-items: center; gap: 8px; min-height: 16px; }
+  #pwState::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--text-dim); flex-shrink: 0; }
+  #pwState.set::before { background: var(--success); box-shadow: 0 0 0 3px rgba(34,197,94,.15); }
+  #pwState.missing::before { background: var(--warn); box-shadow: 0 0 0 3px rgba(245,158,11,.15); }
+
+  #toast-stack { position: fixed; top: 20px; right: 20px; left: 20px; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; z-index: 9999; pointer-events: none; }
+  .toast {
+    pointer-events: auto; min-width: 220px; max-width: 360px; width: 100%; background: var(--surface-2); border: 1px solid var(--border);
+    border-left: 3px solid var(--accent); border-radius: 10px; padding: 12px 14px; font-size: 13px; color: var(--text);
+    box-shadow: 0 10px 30px rgba(0,0,0,.4); animation: toastIn .18s ease-out; line-height: 1.45;
+  }
+  .toast.ok { border-left-color: var(--success); } .toast.err { border-left-color: var(--danger); }
+  .toast b { display: block; font-size: 12px; margin-bottom: 2px; }
+  .toast.ok b { color: var(--success); } .toast.err b { color: #ff8f8f; }
+  @keyframes toastIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+  @media (max-width: 640px) { body { padding: 24px 14px 60px; } }
+</style>
+<!-- Include jQuery -->
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 </head>
 <body>
-<div class="container">
-    <div class="input-container">
-        <label for="adminPassword">Admin password:</label>
-        <input type="password" id="adminPassword" placeholder="from admin_panel_secret.json" autocomplete="current-password">
-        <a class="link-button" href="commands.html">Commands hub &rarr;</a>
-        <div class="hint">Set it in admin_panel_secret.json next to server.js ("password"). It stays in this tab only.</div>
-    </div>
+<div id="toast-stack"></div>
+<div class="page">
 
+<header class="top">
+  <div>
+    <h1><span class="badge-dot"></span>FYSC Admin Panel</h1>
+    <p>Manage channels, subscriber counts, and chart state.</p>
+  </div>
+  <a class="btn ghost" href="commands.html">Commands &rarr;</a>
+</header>
+
+<section class="card connect">
+  <div class="card-icon">&#128274;</div>
+  <h2>Admin password</h2>
+  <p class="desc">The <code>"password"</code> in <code>admin_panel_secret.json</code> next to server.js. It's only kept in this tab. With the built-in proxy, admin actions only work on the PC running FYSC.</p>
+  <div class="field">
+    <label class="field-label" for="adminPassword">Password</label>
+    <input type="password" id="adminPassword" placeholder="from admin_panel_secret.json" autocomplete="current-password">
+  </div>
+  <div id="pwState"></div>
+</section>
+
+<div class="grid">
+  <section class="card">
+    <div class="card-icon">&#9998;</div>
+    <h2>Change Username</h2>
+    <p class="desc">Rename a channel by its ID.</p>
+    <div class="field"><label class="field-label" for="channelId">Channel ID</label><input type="text" id="channelId" placeholder="UC..."></div>
+    <div class="field"><label class="field-label" for="newUsername">New name</label><input type="text" id="newUsername" placeholder="New username"></div>
     <div class="spacer"></div>
+    <button class="btn" data-run="changeUsername">Confirm</button>
+  </section>
 
-    <div class="input-container">
-        <label for="channelId">Change User Username:</label>
-        <input type="text" id="channelId" placeholder="Channel ID">
-        <input type="text" id="newUsername" placeholder="Change name to">
-        <button onclick="changeUsername()">Confirm</button>
-    </div>
-
+  <section class="card">
+    <div class="card-icon">&#8635;</div>
+    <h2>Refresh Chart</h2>
+    <p class="desc">Make every open chart page reload.</p>
     <div class="spacer"></div>
+    <button class="btn" data-run="refreshChart">Refresh Globally</button>
+  </section>
 
-    <div class="input-container">
-        <button onclick="refreshChart()">Refresh Chart Globally</button>
-    </div>
-
+  <section class="card">
+    <div class="card-icon">#</div>
+    <h2>Set Subscriber Count</h2>
+    <p class="desc">Set the sub count a channel shows.</p>
+    <div class="field"><label class="field-label" for="subCountChannelId">Channel ID</label><input type="text" id="subCountChannelId" placeholder="UC..."></div>
+    <div class="field"><label class="field-label" for="subCount">Subcount</label><input type="text" id="subCount" placeholder="e.g. 1000000" inputmode="numeric"></div>
     <div class="spacer"></div>
+    <button class="btn" data-run="setSubcount">Confirm</button>
+  </section>
 
-    <div class="input-container">
-        <label for="subCountChannelId">Set User Subcount:</label>
-        <input type="text" id="subCountChannelId" placeholder="Channel ID">
-        <input type="text" id="subCount" placeholder="Subcount">
-        <button onclick="setSubcount()">Confirm</button>
-    </div>
-
+  <section class="card">
+    <div class="card-icon">&#8599;</div>
+    <h2>Set Growth</h2>
+    <p class="desc">Set a channel's growth (its sub gain).</p>
+    <div class="field"><label class="field-label" for="growthChannelId">Channel ID</label><input type="text" id="growthChannelId" placeholder="UC..."></div>
+    <div class="field"><label class="field-label" for="subGain">Sub gain amount</label><input type="text" id="subGain" placeholder="e.g. 50000" inputmode="numeric"></div>
     <div class="spacer"></div>
+    <button class="btn" data-run="setGrowth">Confirm</button>
+  </section>
 
-    <div class="input-container">
-        <label for="growthChannelId">Set User Growth(glitchy):</label>
-        <input type="text" id="growthChannelId" placeholder="Channel ID">
-        <input type="text" id="subGain" placeholder="Sub Gain Amount">
-        <button onclick="setGrowth()">Confirm</button>
-    </div>
-
+  <section class="card">
+    <div class="card-icon">+</div>
+    <h2>Add Channel</h2>
+    <p class="desc">Put a channel on the board.</p>
+    <div class="field"><label class="field-label" for="addChannelId">Channel ID</label><input type="text" id="addChannelId" placeholder="UC..."></div>
     <div class="spacer"></div>
+    <button class="btn" data-run="addChannel">Add</button>
+  </section>
 
-    <div class="input-container">
-        <label for="removeChannelId">Remove Channel:</label>
-        <input type="text" id="removeChannelId" placeholder="Channel ID">
-        <button onclick="removeChannel()">Confirm</button>
-    </div>
-
+  <section class="card danger-card">
+    <div class="card-icon">&#10005;</div>
+    <h2>Remove Channel</h2>
+    <p class="desc">Take a channel off the board.</p>
+    <div class="field"><label class="field-label" for="removeChannelId">Channel ID</label><input type="text" id="removeChannelId" placeholder="UC..."></div>
     <div class="spacer"></div>
-
-    <div class="input-container">
-        <label for="addChannelId">Add Channel:</label>
-        <input type="text" id="addChannelId" placeholder="Channel ID">
-        <button onclick="addChannel()">Confirm</button>
-    </div>
+    <button class="btn danger" data-run="removeChannel">Remove</button>
+  </section>
+</div>
 </div>
 
 <script>
-    // The admin password is typed in once and kept for this tab only.
-    const pw = document.getElementById('adminPassword');
-    try { pw.value = sessionStorage.getItem('fyscAdminPassword') || ''; } catch (e) {}
-    pw.addEventListener('input', () => { try { sessionStorage.setItem('fyscAdminPassword', pw.value); } catch (e) {} });
-    function getAdminSecret() {
-        if (!pw.value) { alert('Type the admin password first.'); pw.focus(); return null; }
-        return pw.value;
+  // ---- small helpers -------------------------------------------------------
+  const $id = id => document.getElementById(id);
+  const pw = $id('adminPassword');
+  try { pw.value = sessionStorage.getItem('fyscAdminPassword') || ''; } catch (e) {}
+  function showPwState() {
+    const s = $id('pwState');
+    s.className = pw.value ? 'set' : 'missing';
+    s.textContent = pw.value ? 'Password entered for this tab.' : 'Type the password to use the actions below.';
+  }
+  pw.addEventListener('input', () => { try { sessionStorage.setItem('fyscAdminPassword', pw.value); } catch (e) {} showPwState(); });
+  showPwState();
+
+  function toast(kind, title, text) {
+    const t = document.createElement('div');
+    t.className = 'toast ' + kind;
+    const b = document.createElement('b'); b.textContent = title; t.appendChild(b);
+    if (text) t.appendChild(document.createTextNode(text));
+    $id('toast-stack').appendChild(t);
+    setTimeout(() => { t.style.transition = 'opacity .3s'; t.style.opacity = '0'; setTimeout(() => t.remove(), 300); }, kind === 'err' ? 6000 : 3500);
+  }
+  const ok = (title, text) => toast('ok', title, text);
+  const fail = (title, text) => toast('err', title, text);
+
+  function getAdminSecret() {
+    if (!pw.value) { fail('Password needed', 'Type the admin password first.'); pw.focus(); return null; }
+    return pw.value;
+  }
+  // rename, add and remove need the admin password too (sent as a header)
+  function adminHeaders() { return { 'X-Admin-Secret': pw.value }; }
+  const val = id => $id(id).value.trim();
+  const isAdminOnlyAnswer = text => /only work on the PC/.test(text || '');
+  const forbidden = text => isAdminOnlyAnswer(text) ? text : 'Wrong admin password.';
+
+  // ---- the actions -----------------------------------------------------------
+  const actions = {
+    async changeUsername() {
+      const channelId = val('channelId'), newUsername = $id('newUsername').value;
+      if (!channelId || !newUsername) return fail('Missing info', 'Enter both the channel ID and the new name.');
+      if (!getAdminSecret()) return;
+      const r = await fetch(`rename/${encodeURIComponent(channelId)}?to=${encodeURIComponent(newUsername)}`, { headers: adminHeaders() });
+      const text = await r.text();
+      if (r.status === 403) return fail('Not allowed', forbidden(text));
+      if (!r.ok) return fail('Rename failed', text);
+      ok('Renamed', text);
+    },
+
+    async refreshChart() {
+      const r = await fetch('refresh');
+      const text = await r.text();
+      if (!r.ok) return fail('Refresh failed', text);
+      ok('Refresh sent', text);
+    },
+
+    async setSubcount() {
+      const cid = val('subCountChannelId'), howMuch = val('subCount');
+      if (!cid || !howMuch) return fail('Missing info', 'Enter both the channel ID and the subcount.');
+      const secretCode = getAdminSecret(); if (!secretCode) return;
+      try {
+        const data = await $.post({ url: 'channel/postAudit', data: { cid, confirmed: 'set', howMuch, secretCode } });
+        ok('Subcount set', data && data.result !== undefined ? Number(data.result).toLocaleString() + ' subs' : String(data));
+      } catch (e) {
+        fail('Could not set the subcount', e.status === 403 ? forbidden(e.responseText) : e.status === 404 ? 'No channel with that ID.' : (e.responseText || 'The server did not answer.'));
+      }
+    },
+
+    async setGrowth() {
+      const cid = val('growthChannelId'), subGain = val('subGain');
+      if (!cid || !subGain) return fail('Missing info', 'Enter both the channel ID and the sub gain amount.');
+      const secretCode = getAdminSecret(); if (!secretCode) return;
+      try {
+        const data = await $.post({ url: 'api/public/fakecounts/postSubGain', data: { cid, setGain: 'set', subGain, secretCode } });
+        ok('Growth set', data && data.result !== undefined ? 'Sub gain is now ' + Number(data.result).toLocaleString() : String(data));
+      } catch (e) {
+        fail('Could not set the growth', e.status === 403 ? forbidden(e.responseText) : e.status === 404 ? 'No channel with that ID.' : e.status === 400 ? 'The sub gain must be a number.' : (e.responseText || 'The server did not answer.'));
+      }
+    },
+
+    async addChannel() {
+      const cid = val('addChannelId');
+      if (!cid) return fail('Missing info', 'Enter a channel ID to add.');
+      if (!getAdminSecret()) return;
+      const r = await fetch(`postNewChannel/${encodeURIComponent(cid)}`, { headers: adminHeaders() });
+      const text = await r.text();
+      if (r.status === 403) return fail('Not allowed', forbidden(text));
+      if (!r.ok) return fail('Could not add the channel', text);
+      ok('Channel added', text);
+    },
+
+    async removeChannel() {
+      const cid = val('removeChannelId');
+      if (!cid) return fail('Missing info', 'Enter a channel ID to remove.');
+      if (!getAdminSecret()) return;
+      if (!confirm('Remove ' + cid + ' from the board?')) return;
+      const r = await fetch(`removeChannel/${encodeURIComponent(cid)}`, { headers: adminHeaders() });
+      const text = await r.text();
+      if (r.status === 403) return fail('Not allowed', forbidden(text));
+      if (!r.ok) return fail('Could not remove the channel', text);
+      if (text === '...') return fail('Not found', 'That channel is not on the board.');
+      ok('Channel removed', text);
     }
+  };
 
-    // rename, add and remove need the admin password too (sent as a header)
-    function adminHeaders() { return { 'X-Admin-Secret': pw.value }; }
-
-    function changeUsername() {
-        if (!getAdminSecret()) return;
-        const channelId = document.getElementById('channelId').value.trim();
-        const newUsername = document.getElementById('newUsername').value;
-
-        if (channelId && newUsername) {
-            const url = `rename/${encodeURIComponent(channelId)}?to=${encodeURIComponent(newUsername)}`;
-            fetch(url, { headers: adminHeaders() })
-                .then(response => response.text())
-                .then(data => {
-                    alert('Username changed successfully: ' + data);
-                })
-                .catch(error => {
-                    console.error('Error:', error);
-                    alert('Failed to change username.');
-                });
-        } else {
-            alert('Please enter both Channel ID and new username.');
-        }
-    }
-
-    function refreshChart() {
-        const url = 'refresh';
-        fetch(url)
-            .then(response => response.text())
-            .then(data => {
-                alert('Chart refreshed successfully: ' + data);
-            })
-            .catch(error => {
-                console.error('Error:', error);
-                alert('Failed to refresh chart.');
-            });
-    }
-
-    function setSubcount() {
-        const channelId = document.getElementById('subCountChannelId').value.trim();
-        const subCount = document.getElementById('subCount').value.trim();
-
-        if (channelId && subCount) {
-            const secretCode = getAdminSecret();
-            if (!secretCode) return;
-
-            $.post({
-                url: 'channel/postAudit',
-                data: {
-                    cid: channelId,
-                    confirmed: "set",
-                    howMuch: subCount,
-                    secretCode: secretCode
-                }
-            })
-            .done(function(data) {
-                if (data === 'wtf') return alert('Wrong admin password.');
-                alert('Subcount set successfully: ' + JSON.stringify(data));
-            })
-            .fail(function(error) {
-                console.error('Error:', error);
-                alert(error.status === 403 ? 'Wrong admin password.' : error.status === 404 ? 'No channel with that ID.' : 'Failed to set subcount.');
-            });
-        } else {
-            alert('Please enter both Channel ID and subcount.');
-        }
-    }
-
-    function setGrowth() {
-        const channelId = document.getElementById('growthChannelId').value.trim();
-        const subGain = document.getElementById('subGain').value.trim();
-
-        if (channelId && subGain) {
-            const secretCode = getAdminSecret();
-            if (!secretCode) return;
-
-            $.post({
-                url: 'api/public/fakecounts/postSubGain',
-                data: {
-                    cid: channelId,
-                    setGain: "set",
-                    subGain: subGain,
-                    secretCode: secretCode
-                }
-            })
-            .done(function(data) {
-                alert('Growth set successfully: ' + JSON.stringify(data));
-            })
-            .fail(function(error) {
-                console.error('Error:', error);
-                alert(error.status === 403 ? 'Wrong admin password.' : error.status === 404 ? 'No channel with that ID.' : 'Failed to set growth.');
-            });
-        } else {
-            alert('Please enter both Channel ID and sub gain amount.');
-        }
-    }
-
-    function removeChannel() {
-        if (!getAdminSecret()) return;
-        const channelId = document.getElementById('removeChannelId').value.trim();
-
-        if (channelId) {
-            if (!confirm('Reset ' + channelId + ' to 0 subs and 0 growth?')) return;
-            const url = `removeChannel/${encodeURIComponent(channelId)}`;
-            fetch(url, { headers: adminHeaders() })
-                .then(response => {
-                    if (response.status === 403) throw new Error('wrong admin password');
-                    if (!response.ok) {
-                        throw new Error('Network response was not ok: ' + response.statusText);
-                    }
-                    return response.text();
-                })
-                .then(data => {
-                    alert(data === '...' ? 'That channel is not in the system.' : 'Channel removed successfully: ' + data);
-                })
-                .catch(error => {
-                    console.error('Error:', error);
-                    alert('Failed to remove channel: ' + error.message);
-                });
-        } else {
-            alert('Please enter a Channel ID to remove.');
-        }
-    }
-
-    function addChannel() {
-        if (!getAdminSecret()) return;
-        const channelId = document.getElementById('addChannelId').value.trim();
-
-        if (channelId) {
-            const url = `postNewChannel/${encodeURIComponent(channelId)}`;
-            fetch(url, { headers: adminHeaders() })
-                .then(response => {
-                    if (response.status === 403) throw new Error('wrong admin password');
-                    if (!response.ok) {
-                        throw new Error('Network response was not ok: ' + response.statusText);
-                    }
-                    return response.text();
-                })
-                .then(data => {
-                    alert('Channel added successfully: ' + data);
-                })
-                .catch(error => {
-                    console.error('Error:', error);
-                    alert('Failed to add channel: ' + error.message);
-                });
-        } else {
-            alert('Please enter a Channel ID to add.');
-        }
-    }
+  // Runs an action with a spinner on its button.
+  document.querySelectorAll('[data-run]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      if (btn.disabled) return;
+      const label = btn.innerHTML;
+      btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>' + label;
+      try { await actions[btn.dataset.run](); }
+      catch (e) { fail('Something went wrong', e.message || String(e)); }
+      finally { btn.disabled = false; btn.innerHTML = label; }
+    });
+  });
 </script>
 </body>
 </html>

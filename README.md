@@ -47,22 +47,35 @@ Nightbot, and anyone watching your stream pages from another PC, can only reach 
    • Windows: `winget install --id Cloudflare.cloudflared`
    • macOS: `brew install cloudflared`
    • Linux: https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/
-2. Run `npm run live`. It starts the server and the tunnel and prints your address, like `https://something-random.trycloudflare.com`.
+2. Run `npm run live`. It starts the server, the built-in proxy and the tunnel, and prints your address, like `https://something-random.trycloudflare.com`.
 3. Open **commands.html** — it fills in the tunnel address by itself, so the Copy buttons give you the right Nightbot commands.
 
 The address **changes every time the tunnel starts**. After a restart, copy your Nightbot commands again from commands.html. (Already running the server with `npm start`? `npm run tunnel` adds just the tunnel.) If you have your own domain, you can type it into commands.html instead.
 
+# Built-in proxy
+`npm run live` puts a small proxy (`proxy.js`) between the tunnel and the server, so the server itself is only reachable from your PC:
+
+`internet → cloudflared tunnel → proxy (port 3334) → server (port 3333)`
+
+• **Admin stays on your PC.** The admin panel's actions, saving in commands.html, set subs/growth, merges and announcements only work on the PC that runs FYSC. Admin passwords sent from the internet are thrown away, so nobody can guess yours from outside.
+
+• **Old routes that change data without a password** (like `/insaneboost`) are blocked from the internet.
+
+• **Rate limits:** pages per visitor, login/sign-up attempts per visitor, and chat commands per channel (Nightbot sends everyone's commands from its own servers, so they're counted per channel instead of per IP).
+
+• The proxy and the server share a secret in `proxySecret.txt` (made on the first start), so the server's website routes only accept requests that came through the proxy.
+
+Settings (environment variables): `PROXY_PORT` (default 3334), `PROXY_PAGE_RATE` (page requests per second per visitor, default 40), `PROXY_AUTH_RATE` (logins per minute, default 10), `PROXY_CHAT_RATE` (commands per 10 seconds per channel, default 30), `PROXY_ADMIN_FROM_INTERNET=1` (allow admin through the tunnel — not recommended). `npm run proxy` starts only the proxy.
+
 # Your data files
 These are made on the first start and are in `.gitignore`, so your season's data stays on your PC and never ends up on GitHub:
 
-`fakecounts_data.json` (channels), `commands.json` (commands.html), `admin_panel_secret.json` (admin password), `commandKey.json` (Nightbot key), `channelAuth.json` (website logins), `Keys.json` (the key the counter pages use), `ytkeys.json` (your YouTube API keys, optional), and the other data files the server writes. Rolling backups of them go into `backups/`.
+`fakecounts_data.json` (channels), `commands.json` (commands.html), `admin_panel_secret.json` (admin password), `commandKey.json` (Nightbot key), `proxySecret.txt` (proxy ↔ server secret), `channelAuth.json` (website logins), `Keys.json` (the key the counter pages use), `ytkeys.json` (your YouTube API keys, optional), and the other data files the server writes. Rolling backups of them go into `backups/`.
 
 Back these up before you move to another PC.
 
 # Optional settings
 • `alertConfig.json` — `{ "discordWebhookUrl": "..." }` posts crash alerts to a Discord channel.
-
-• `proxySecret.txt` / `UPSTREAM_SECRET` — only if you put a grind proxy in front of the website routes.
 
 • Discord bot: set `DISCORD_BOT_TOKEN` (your bot's token) and `FYSC_SERVER_URL` (default `http://127.0.0.1:3333`), then `npm run bot`. Never put a token in a file you commit.
 

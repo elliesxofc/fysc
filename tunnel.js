@@ -1,8 +1,12 @@
 // tunnel.js -- puts your FYSC server on the internet with a free Cloudflare quick tunnel,
 // so Nightbot (and anyone you give the link to) can reach it while you stream.
 //
-//   npm run live     starts the server AND the tunnel together (use this one)
-//   npm run tunnel   only the tunnel, for a server you already started with npm start
+//   npm run live     starts the server, the built-in proxy (proxy.js) AND the tunnel (use this one)
+//   npm run tunnel   only the proxy + tunnel, for a server you already started with npm start
+//
+// The tunnel points at the proxy, never straight at the server: admin actions then only work
+// from this PC, and visitors get rate limits. With npm run live the server also only listens on
+// this PC (HOST=127.0.0.1), so the proxy is the only way in. --no-proxy skips the proxy (not recommended).
 //
 // You get an address like https://something-random.trycloudflare.com. It changes every time the
 // tunnel starts, so after a restart copy your Nightbot commands again from commands.html (it
@@ -20,6 +24,8 @@ const net = require('net');
 
 const PORT = Number(process.env.PORT) || 3333;
 const WITH_SERVER = process.argv.includes('--with-server');
+const USE_PROXY = !process.argv.includes('--no-proxy');
+const { startProxy, ensureProxySecret } = require('./proxy');
 const STATE_FILE = path.join(__dirname, 'tunnel.json');   // read by the server (/api/tunnel)
 const children = [];
 
@@ -69,8 +75,11 @@ process.on('SIGTERM', () => shutdown(0));
     process.exit(1);
   }
 
+  if (USE_PROXY) ensureProxySecret();   // before the server starts, so it reads the same secret
   if (WITH_SERVER) {
-    const server = spawn(process.execPath, [path.join(__dirname, 'server.js')], { cwd: __dirname, stdio: 'inherit', env: Object.assign({}, process.env, { PORT: String(PORT) }) });
+    const env = Object.assign({}, process.env, { PORT: String(PORT) });
+    if (USE_PROXY) env.HOST = '127.0.0.1';   // only the proxy (on this PC) can reach the server
+    const server = spawn(process.execPath, [path.join(__dirname, 'server.js')], { cwd: __dirname, stdio: 'inherit', env });
     children.push(server);
     server.on('exit', code => { console.log('[tunnel] the server stopped (code ' + code + '), stopping the tunnel too.'); shutdown(code || 0); });
   }
@@ -80,8 +89,13 @@ process.on('SIGTERM', () => shutdown(0));
     shutdown(1);
   }
 
+  let target = PORT;
+  if (USE_PROXY) {
+    target = startProxy({ port: PORT }).port;
+    if (!WITH_SERVER) console.log('[tunnel] If the server was started before proxySecret.txt existed, restart it once so it only accepts the proxy on its website routes.');
+  }
   clearState();
-  const cf = spawn(cloudflared, ['tunnel', '--no-autoupdate', '--url', 'http://127.0.0.1:' + PORT], { stdio: ['ignore', 'pipe', 'pipe'] });
+  const cf = spawn(cloudflared, ['tunnel', '--no-autoupdate', '--url', 'http://127.0.0.1:' + target], { stdio: ['ignore', 'pipe', 'pipe'] });
   children.push(cf);
   let url = null;
   const onData = chunk => {
@@ -93,8 +107,9 @@ process.on('SIGTERM', () => shutdown(0));
         fs.writeFileSync(STATE_FILE, JSON.stringify({ url, pid: process.pid, port: PORT, startedAt: new Date().toISOString() }, null, 2));
         console.log('\n==============================================================');
         console.log('  Your FYSC server is live at:  ' + url);
-        console.log('  Commands for Nightbot:        ' + url + '/commands.html');
+        console.log('  Commands for Nightbot:        http://localhost:' + PORT + '/commands.html');
         console.log('  (copy them again after every restart -- the address changes)');
+        if (USE_PROXY) console.log('  Admin pages and saving only work on this PC (built-in proxy).');
         console.log('==============================================================\n');
       }
     }
