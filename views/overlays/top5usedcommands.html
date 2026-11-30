@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <link rel="manifest" href="/lcme.webmanifest">
+  <title>LilianaAssets - Top 5 Used Commands</title>
+  <link rel="icon" type="image/png" href="https://www.banner.yt/UC6SnTw5Tr3b6IoJhwNsQdvg/avatar" />
+  <link href="https://fonts.googleapis.com/css2?family=Arimo:ital,wght@0,400..700;1,400..700&family=Roboto:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
+
+  <style>
+    /* Explicit reset for browser-source use: without this the page sits on
+       the browser's default 8px body margin, which throws off alignment
+       against whatever width/height you set in OBS. */
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: transparent;
+      overflow: hidden;
+    }
+    .list-container {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: 383px;
+    }
+    .cmd-row {
+      display: flex;
+      align-items: center;
+      height: 66px;
+      border-radius: 12px;
+      background: hsl(246 0% 13.5%);
+      border: 2px solid white;
+      overflow: hidden;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+      box-sizing: border-box;
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+    .cmd-row.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .cmd-rank {
+      flex-shrink: 0;
+      width: 48px;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: Arimo, sans-serif;
+      font-weight: 900;
+      font-size: 20px;
+      color: white;
+    }
+    /* Rank-1 gets a warmer accent so the current favorite pops without
+       needing a separate badge — mirrors the highlight treatment used on
+       the fastest-growing card elsewhere in this project. */
+    .cmd-rank.rank-1 { background: #c9a227; color: #241a00; }
+    .cmd-rank.rank-2 { background: #8a8f98; color: #17181a; }
+    .cmd-rank.rank-3 { background: #8a5a2e; color: #1c1206; }
+    .cmd-rank.rank-4,
+    .cmd-rank.rank-5 { background: #2a2a2e; }
+    .cmd-name {
+      flex: 1;
+      min-width: 0;
+      padding: 0 12px;
+      font-family: Arimo, sans-serif;
+      font-weight: bold;
+      font-size: 19px;
+      color: white;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .cmd-count-block {
+      flex-shrink: 0;
+      padding-right: 16px;
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+    }
+    .cmd-count {
+      font-family: Roboto, sans-serif;
+      font-weight: bold;
+      font-size: 24px;
+      color: #c6f24d;
+    }
+    .cmd-count-label {
+      font-family: Arimo, sans-serif;
+      font-size: 12px;
+      color: #b8b8b8;
+      text-transform: uppercase;
+    }
+    .empty-state {
+      width: 383px;
+      height: 66px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 12px;
+      background: hsl(246 0% 13.5%);
+      border: 2px solid white;
+      color: #b8b8b8;
+      font-family: Arimo, sans-serif;
+      font-size: 15px;
+      box-sizing: border-box;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="list-container" id="commands"></div>
+
+  <script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
+  <script type="text/javascript">
+    const POLL_INTERVAL_MS = 3000;
+    let lastRenderedKey = ""; // cheap fingerprint so we skip re-rendering when nothing changed
+
+    // The stream's YouTube video ID, e.g. this page's OBS browser-source
+    // URL set to .../top5usedcommands.html?videoId=dQw4w9WgXcQ — the server
+    // uses it to read that video's actual live chat and count real !commands
+    // typed by viewers, instead of the old fake webhook-based counter.
+    function getUrlParameter(name) {
+      const regex = new RegExp('[?&]' + name + '=([^&#]*)');
+      const results = regex.exec(location.search);
+      return results === null ? '' : decodeURIComponent(results[1].replace(/\+/g, ' '));
+    }
+    const VIDEO_ID = getUrlParameter('videoId');
+
+    function renderCommands(list, emptyMessage) {
+      const container = document.getElementById('commands');
+
+      if (!list || list.length === 0) {
+        const key = "empty:" + (emptyMessage || "");
+        if (key === lastRenderedKey) return;
+        lastRenderedKey = key;
+        container.innerHTML = '<div class="empty-state">' + (emptyMessage || 'No commands used yet') + '</div>';
+        return;
+      }
+
+      const key = list.map(c => c.command + ':' + c.uses).join('|');
+      if (key === lastRenderedKey) return;
+      lastRenderedKey = key;
+
+      container.innerHTML = '';
+      list.forEach((entry, idx) => {
+        const rank = idx + 1;
+        const row = document.createElement('div');
+        row.className = 'cmd-row';
+        row.innerHTML =
+          '<div class="cmd-rank rank-' + rank + '">' + rank + '</div>' +
+          '<div class="cmd-name">!' + entry.command + '</div>' +
+          '<div class="cmd-count-block">' +
+          '<div class="cmd-count">' + entry.uses.toLocaleString() + '</div>' +
+          '<div class="cmd-count-label">uses</div>' +
+          '</div>';
+        container.appendChild(row);
+        // Staggered fade-in so a full refresh doesn't pop all 5 rows in at
+        // once — reads more like a leaderboard settling into place.
+        setTimeout(() => row.classList.add('visible'), idx * 60);
+      });
+    }
+
+    // Turns the server's session status into a human-readable empty-state
+    // message, so "waiting for the chat lookup," "this video isn't live,"
+    // and "no !commands typed yet" don't all just look like a blank list.
+    function statusMessage(d) {
+      if (!d) return 'No response from server';
+      switch (d.status) {
+        case 'pending': return 'Connecting to live chat...';
+        case 'not_live': return 'This video isn\'t currently live';
+        case 'not_found': return 'No video found for that ID';
+        case 'error': return 'Live chat error: ' + (d.error || 'unknown');
+        default: return 'No commands used yet';
+      }
+    }
+
+    function poll() {
+      if (!VIDEO_ID) {
+        renderCommands([], 'No video ID set (add ?videoId=... to this page’s URL)');
+        return;
+      }
+      $.getJSON('/top5UsedCommands?videoId=' + encodeURIComponent(VIDEO_ID), function (d) {
+        renderCommands(d && d.commands, statusMessage(d));
+      });
+    }
+
+    poll();
+    setInterval(poll, POLL_INTERVAL_MS);
+  </script>
+</body>
+</html>

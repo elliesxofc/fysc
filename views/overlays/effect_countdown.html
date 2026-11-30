@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>FYSC Effect Countdown</title>
+  <link href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    /* OBS browser source: transparent page, card pinned top-left so the
+       source can be sized/cropped to just the card (~260x150 fits a
+       countdown plus a couple of running boosts). */
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: transparent;
+      overflow: hidden;
+    }
+    /* Random effect event (admin.html's Random Effects card, server.js
+       /effectEvent). Shown only while the event is on or a boost is
+       running; the full-screen popup itself stays on fysc3_testing.html. */
+    #effect-badge {
+      display: none;
+      box-sizing: border-box;
+      width: 260px;
+      margin: 8px;
+      padding: 10px 14px;
+      background: #1d2026;
+      border: 1px solid #2a2d34;
+      border-left: 3px solid #f59e0b;
+      border-radius: 10px;
+      color: #f2f3f5;
+      font-family: Arimo, sans-serif;
+    }
+    body.effect-event-on #effect-badge {
+      display: block;
+    }
+    .effect-badge-title {
+      font-size: 12px;
+      font-weight: bold;
+      color: #9aa0ab;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+    .effect-badge-time {
+      font-size: 26px;
+      font-weight: bold;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.15;
+    }
+    .effect-badge-time.soon {
+      color: #ffd400;
+    }
+    .effect-badge-boost {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+      font-size: 13px;
+    }
+    .effect-badge-chip {
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-weight: bold;
+      font-size: 12px;
+    }
+    .effect-badge-name {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .effect-badge-boost [data-until] {
+      font-variant-numeric: tabular-nums;
+      color: #9aa0ab;
+    }
+  </style>
+</head>
+<body>
+  <div id="effect-badge"></div>
+
+  <script>
+    // Same colors/labels as EFFECT_STYLES in fysc3_testing.html (only the
+    // chip colors are used here).
+    const EFFECT_STYLES = {
+      boost5x:   { label: '5X',   bg: '#4b0f9e', fg: '#ffe14d' },
+      boost3x:   { label: '3X',   bg: '#0f4fb3', fg: '#ffe14d' },
+      boost3xAll: { label: '3X',  bg: '#0f4fb3', fg: '#ffe14d' },
+      boost2x:   { label: '2X',   bg: '#741d94', fg: '#ffe14d' },
+      boost2xAll: { label: '2X',  bg: '#741d94', fg: '#ffe14d' },
+      boost05x:  { label: '0.5X', bg: '#3a0a0a', fg: '#ff5252' }
+    };
+    let effectState = null;    // last /effectEvent response
+    let effectClockOffset = 0; // server clock minus ours
+
+    function effectNow() {
+      return Date.now() + effectClockOffset;
+    }
+
+    function formatCountdown(ms) {
+      const total = Math.max(0, Math.ceil(ms / 1000));
+      return Math.floor(total / 60) + ':' + String(total % 60).padStart(2, '0');
+    }
+
+    // Rebuilds the rows only when what's in them changes (event on/off,
+    // boosts starting/ending); every other second just updates the times.
+    function renderEffectBadge() {
+      const badge = document.getElementById('effect-badge');
+      const d = effectState;
+      const now = effectNow();
+      const boosts = d ? d.boosts.filter(b => b.until > now) : [];
+      const visible = !!d && (d.enabled || boosts.length > 0);
+      document.body.classList.toggle('effect-event-on', visible);
+      if (!visible) {
+        badge.dataset.key = '';
+        return;
+      }
+
+      const key = (d.enabled ? d.nextRollAt : 'off') + '|' + boosts.map(b => b.cid + b.type + b.until).join('|');
+      if (badge.dataset.key !== key) {
+        badge.dataset.key = key;
+        badge.innerHTML = '';
+        if (d.enabled) {
+          const title = document.createElement('div');
+          title.className = 'effect-badge-title';
+          title.textContent = 'Next effect in';
+          const time = document.createElement('div');
+          time.className = 'effect-badge-time';
+          time.dataset.until = d.nextRollAt;
+          badge.append(title, time);
+        }
+        boosts.forEach(b => {
+          const style = EFFECT_STYLES[b.type] || { label: b.type, bg: '#333', fg: '#fff' };
+          const row = document.createElement('div');
+          row.className = 'effect-badge-boost';
+          const chip = document.createElement('span');
+          chip.className = 'effect-badge-chip';
+          chip.style.background = style.bg;
+          chip.style.color = style.fg;
+          chip.textContent = style.label;
+          const name = document.createElement('span');
+          name.className = 'effect-badge-name';
+          name.textContent = b.cname;
+          const time = document.createElement('span');
+          time.dataset.until = b.until;
+          row.append(chip, name, time);
+          badge.appendChild(row);
+        });
+      }
+
+      badge.querySelectorAll('[data-until]').forEach(el => {
+        const left = Number(el.dataset.until) - now;
+        const text = formatCountdown(left);
+        if (el.textContent !== text) el.textContent = text;
+        if (el.classList.contains('effect-badge-time')) el.classList.toggle('soon', left <= 10000);
+      });
+    }
+
+    function checkEffectEvent() {
+      fetch('/effectEvent')
+        .then(response => response.json())
+        .then(d => {
+          effectClockOffset = d.serverNow - Date.now();
+          effectState = d;
+          renderEffectBadge();
+        })
+        .catch(() => { /* server blip -- keep showing the last state */ });
+    }
+
+    checkEffectEvent();
+    setInterval(checkEffectEvent, 2000);
+    // Ticks the countdowns between polls.
+    setInterval(renderEffectBadge, 1000);
+  </script>
+</body>
+</html>

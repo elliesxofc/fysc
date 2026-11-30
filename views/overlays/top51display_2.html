@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <link rel="manifest" href="/lcme.webmanifest">
+  <title>LilianaAssets - Fastest Growing Channel</title>
+  <link rel="icon" type="image/png" href="https://www.banner.yt/UC6SnTw5Tr3b6IoJhwNsQdvg/avatar" />
+  <link href="https://fonts.googleapis.com/css2?family=Arimo:ital,wght@0,400..700;1,400..700&family=Montserrat:wght@700;900&family=Roboto:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
+
+  <style>
+    /* Teal palette. The odometer digit colors come from colored_2.css. */
+    body {
+      --teal: #14b8a6;
+      --teal-dark: #0f766e;
+      --teal-deep: #042f2e;
+      --teal-mid: #115e59;
+    }
+    /* "Fastest growing" pill card — a left badge section (label) and a
+       right content section (avatar/name/count) on two different teal
+       tones, replacing the plain rank-number card used elsewhere. */
+    .fastest-card {
+      position: relative;
+      display: flex;
+      align-items: stretch;
+      width: 383px;
+      height: 83px;
+      border-radius: 15px;
+      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.75);
+      overflow: hidden;
+      box-sizing: border-box;
+    }
+    @keyframes fastestGradientShift {
+      0%   { background-position: 0% center; }
+      100% { background-position: 200% center; }
+    }
+    .fastest-badge {
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 0 14px;
+      width: 118px;
+      background: linear-gradient(90deg, var(--teal-dark), var(--teal), var(--teal-dark));
+      background-size: 200% auto;
+      animation: fastestGradientShift 4s linear infinite;
+      box-sizing: border-box;
+    }
+    .fastest-badge-text {
+      font-family: Montserrat, sans-serif;
+      font-weight: 900;
+      font-size: 17px;
+      letter-spacing: 0.5px;
+      line-height: 1.1;
+      color: #ffffff;
+      text-transform: uppercase;
+    }
+    .fastest-content {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      padding: 0 12px;
+      min-width: 0;
+      background: linear-gradient(90deg, var(--teal-deep), var(--teal-mid), var(--teal-deep));
+      background-size: 200% auto;
+      animation: fastestGradientShift 4s linear infinite;
+    }
+    .fastest-avatar {
+      flex-shrink: 0;
+      width: 65px;
+      height: 65px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+      border-radius: 50px;
+      object-fit: cover;
+    }
+    .fastest-info {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      margin-left: 10px;
+      min-width: 0;
+    }
+    .fastest-name {
+      font-family: Arimo, sans-serif;
+      font-size: 16.8px;
+      color: #ffffff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 2px;
+      max-width: 160px;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+    }
+    .fastest-odo-block {
+      display: inline-block;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+    }
+    #cimage {
+      display: flex;
+    }
+    .grid-container {
+      display: inline-grid;
+      grid-auto-columns: 383px;
+      gap: 5px 5px;
+    }
+    /* Material Design style circular progress spinner: continuous
+       rotation, plus the arc itself grows/shrinks and its color cycles
+       (the same visual language as Google's own spinner). */
+    .material-spinner {
+      display: block;
+      margin: 0 auto 20px;
+      animation: material-rotate 1.6s linear infinite;
+    }
+    .material-spinner-circle {
+      fill: none;
+      stroke-width: 5;
+      stroke-linecap: round;
+      transform-origin: center;
+      animation: material-dash 1.6s ease-in-out infinite, material-color 6.4s linear infinite;
+    }
+    @keyframes material-rotate {
+      100% { transform: rotate(360deg); }
+    }
+    @keyframes material-dash {
+      0%   { stroke-dasharray: 1, 200; stroke-dashoffset: 0; }
+      50%  { stroke-dasharray: 110, 200; stroke-dashoffset: -35; }
+      100% { stroke-dasharray: 110, 200; stroke-dashoffset: -170; }
+    }
+    @keyframes material-color {
+      0%, 100% { stroke: #ffc7f5; }
+      33%      { stroke: #ff2fb0; }
+      66%      { stroke: #c400ff; }
+    }
+    /* Wraps the spinner (and the watermark) so their pop-down transform
+       doesn't fight with the spinner's own rotate animation. */
+    .pop-wrapper.pop-out {
+      animation: popDown 0.5s ease forwards;
+    }
+    @keyframes popDown {
+      0%   { transform: scale(1); opacity: 1; }
+      35%  { transform: scale(1.15); opacity: 1; }
+      100% { transform: translateY(70px) scale(0); opacity: 0; }
+    }
+    .success-text {
+      color: #ffffff;
+      font-family: Arimo, sans-serif;
+      font-size: 28px;
+      font-weight: bold;
+      text-align: center;
+      opacity: 0;
+      transform: scale(0.5);
+      animation: successPopIn 0.4s ease forwards;
+    }
+    .success-text.fade-out {
+      animation: successFadeOut 0.5s ease forwards;
+    }
+    @keyframes successPopIn {
+      0%   { opacity: 0; transform: scale(0.5); }
+      60%  { opacity: 1; transform: scale(1.1); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    @keyframes successFadeOut {
+      from { opacity: 1; transform: scale(1); }
+      to   { opacity: 0; transform: scale(0.85); }
+    }
+    .loading-background {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-color: rgba(0, 0, 0, 0.85);
+      z-index: 9999;
+      opacity: 0.6;
+      transition: opacity 0.5s ease-out;
+    }
+    .odometer {
+      will-change: transform;
+      transform: translateZ(0);
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: 'tnum';
+      display: inline-block;
+      width: 250px;
+      text-align: left;
+      line-height: 1;
+      overflow: hidden;
+      vertical-align: middle;
+    }
+    .odometer .odometer-digit {
+      display: inline-block;
+      vertical-align: middle;
+      width: 0.6em;
+    }
+    .odometer .odometer-formatting-mark {
+      display: inline-block;
+      vertical-align: middle;
+    }
+  </style>
+  <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css"
+        integrity="sha384-JcKb8q3iqJ61gNV9KGb8thSsNjpSL0n8PARn9HuZOnIxN0hoP+VmmDGMN5t9UJ0Z" crossorigin="anonymous">
+  <script src="https://gnzzy7.github.io/assets/odo.js"></script>
+  <link rel="stylesheet" href="/themes/colored_2.css">
+  <title>livecounts.me - The best site for estimated counters!</title>
+
+  <script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
+
+</head>
+<body>
+
+  <div class="grid-container" id="channels"></div>
+
+  <script type="text/javascript">
+    // Avatar fallback chain. The stored yt3.ggpht.com URLs can fail when
+    // Google throttles the ~50-image burst on page load, or go dead for
+    // good (403) once a channel changes its picture — and a browser never
+    // retries a failed <img> on its own, so the card would stay broken
+    // until the next reload. banner.yt looks the avatar up by channel ID,
+    // so it's always the current picture; after that, show a default
+    // avatar and retry the original once in the background.
+    //
+    // The default is an inline SVG so it can never fail to load. It used to
+    // be hotlinked from vecteezy, which Chrome/OBS block outright
+    // (ERR_BLOCKED_BY_ORB) — so the last step of the chain was itself a
+    // broken image.
+    const DEFAULT_AVATAR = 'data:image/svg+xml,' + encodeURIComponent(
+      "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'>" +
+      "<rect width='64' height='64' fill='#9aa0a6'/>" +
+      "<circle cx='32' cy='25' r='12' fill='#e8eaed'/>" +
+      "<path d='M10 60c2-13 11-20 22-20s20 7 22 20z' fill='#e8eaed'/></svg>"
+    );
+    function handleAvatarError(img) {
+      const stage = parseInt(img.dataset.fallback || '0', 10);
+      img.dataset.fallback = stage + 1;
+      if (stage === 0) {
+        img.src = 'https://www.banner.yt/' + img.dataset.cid + '/avatar';
+      } else if (stage === 1) {
+        // Show the default now rather than a broken icon while waiting, and
+        // retry the original off-screen — only swap it in if it loads, and
+        // only if this <img> hasn't been reused for another channel since.
+        const orig = img.dataset.orig;
+        img.src = DEFAULT_AVATAR;
+        setTimeout(() => {
+          const retry = new Image();
+          retry.onload = () => { if (img.dataset.orig === orig) img.src = orig; };
+          retry.src = orig;
+        }, 5000);
+      } else {
+        img.onerror = null;
+        img.src = DEFAULT_AVATAR;
+      }
+    }
+
+    // 'FYSC ERROR' is a sentinel record the API itself returns (not a real
+    // channel) — without excluding it, it can get picked as the "fastest
+    // growing" channel since it doesn't behave like a normal entry.
+    const excluded = ['RyanTheYT', 'YouTube Movies', 'Gaming', 'Music', 'Jarold', 'Orestas', 'Alex YT', 'FYSC ERROR'];
+    const HOW_MANY_CHANS = 104;
+    const MIN_GAIN_TO_QUALIFY = 100; // has to gain at least this many subs since its last known value to be crowned "fastest"
+
+    var topEntry = null;       // { cid, lastSubs, odo } for whoever's currently on screen
+
+    // The card only actually switches once every SWITCH_INTERVAL_MS —
+    // within a window, whoever has the biggest CUMULATIVE gain since the
+    // window started keeps getting tracked in the background, and that's
+    // who gets shown once the window closes. This is deliberately not the
+    // same thing as "whoever gained the most in the last 2s poll" — a
+    // channel could have one lucky quick burst and lose the window to
+    // someone who grew more steadily over the full 30 seconds.
+    const SWITCH_INTERVAL_MS = 30 * 1000;
+    const REFRESH_LABEL_MS = 1200; // how long "Refreshing..." shows before the new card appears
+    var windowStartSubs = {};      // cid -> subscriber count at the start of the current window
+    var windowStartTime = 0;
+    var windowLeader = null;       // { user, rank, gain } — biggest cumulative gainer so far this window
+    var isSwitchingCard = false;   // guards against overlapping switch transitions
+
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    // Reads a CSS time custom property (e.g. "1s" or "500ms") and returns it
+    // in milliseconds. Falls back to fallbackMs if the variable is missing.
+    function getCssTimeVariable(varName, fallbackMs) {
+      const raw = getComputedStyle(document.body).getPropertyValue(varName).trim();
+      if (!raw) return fallbackMs;
+      if (raw.endsWith('ms')) return parseFloat(raw);
+      if (raw.endsWith('s')) return parseFloat(raw) * 1000;
+      return parseFloat(raw) || fallbackMs;
+    }
+
+    // Pulled live from --odoSpeed in colored_2.css, so the highlight bar's
+    // fade duration always matches however fast the digit roll is set to
+    // there.
+    const ODOMETER_ANIM_MS = getCssTimeVariable('--odoSpeed', 1000);
+
+    function highlightElement(color, cid, duration) {
+      const card = $('#hola-' + cid);
+      if (card.length === 0) return false;
+      if (card.css('position') === 'static') {
+        card.css('position', 'relative');
+      }
+
+      const background = $('<div class="rounded"></div>');
+      background.css({
+        'background-color': color,
+        'position': 'absolute',
+        'top': 0,
+        'left': 0,
+        'right': 0,
+        'bottom': 0,
+        'pointer-events': 'none',
+        'z-index': -1,
+        'opacity': 0
+      });
+      card.prepend(background);
+      background.animate({ opacity: 0.1 }, duration * 0.15, function () {
+        background.animate({ opacity: 0 }, duration * 0.85, function () {
+          background.remove();
+        });
+      });
+      return true;
+    }
+
+    function safeRequireJSON(url, onSuccess) {
+      $.getJSON(url).done(onSuccess).fail(function (jqxhr, status, err) {
+        console.warn('Request failed for', url, status, err);
+      });
+    }
+
+    function editEntry(cid, count) {
+      if (!topEntry || topEntry.cid !== cid) return;
+      if (topEntry.lastSubs === count) return;
+      topEntry.odo.update(count);
+      highlightElement('#f7f7f7', cid, ODOMETER_ANIM_MS);
+      topEntry.lastSubs = count;
+    }
+
+    // Updates windowLeader with whoever has the biggest CUMULATIVE gain
+    // since windowStartSubs was last reset — called on every poll, but the
+    // actual on-screen switch only happens once the window's time is up
+    // (see updatet()). A channel with no baseline yet this window (first
+    // sighting since the window started) just gets seeded, not compared —
+    // same reasoning as before: can't win by "gaining" against nothing.
+    function updateWindowLeader(d) {
+      for (var i = 0; i < Math.min(HOW_MANY_CHANS, d.length); i++) {
+        var user = d[i];
+        if (excluded.indexOf(user.cname) !== -1) continue;
+
+        var count = Math.round(user.subscriberCountRealEst);
+        var baseline = windowStartSubs[user.cid];
+        if (baseline === undefined) {
+          windowStartSubs[user.cid] = count;
+          continue;
+        }
+
+        var gain = count - baseline;
+        if (gain >= MIN_GAIN_TO_QUALIFY && (!windowLeader || gain > windowLeader.gain)) {
+          windowLeader = { user: user, rank: i + 1, gain: gain };
+        }
+      }
+    }
+
+    // Starts a fresh window: reseeds every known channel's baseline from
+    // the CURRENT snapshot and clears the leader, so the next window's
+    // comparisons start from scratch rather than carrying over stale gain
+    // numbers from the window that just closed.
+    function startNewWindow(d) {
+      windowStartSubs = {};
+      windowLeader = null;
+      windowStartTime = Date.now();
+      for (var i = 0; i < Math.min(HOW_MANY_CHANS, d.length); i++) {
+        var user = d[i];
+        if (excluded.indexOf(user.cname) !== -1) continue;
+        windowStartSubs[user.cid] = Math.round(user.subscriberCountRealEst);
+      }
+    }
+
+    // Builds the on-screen card for whoever's currently the fastest
+    // grower, replacing anything already there. Rank is passed in
+    // separately (not hardcoded like the #51 version) since it changes
+    // depending on who's currently winning.
+    async function buildCard(user, rank) {
+      $('#channels').html('');
+      $("#channels").append('<div class="fastest-card" id="hola-' + user.cid + '"><div class="fastest-badge"><div class="fastest-badge-text">Fastest<br>Growing</div></div><div class="fastest-content" id="' + user.cid + '"><img class="fastest-avatar" id="cimage" src="' + user.cimage + '" data-cid="' + user.cid + '" data-orig="' + user.cimage + '" onerror="handleAvatarError(this)" /><div class="fastest-info"><div class="fastest-name" id="cname-' + user.cid + '">' + user.cname.substring(0, 20) + '</div><div class="fastest-odo-block"><div class="odometer odometer-theme-minimal" id="odo-' + user.cid + '" style="font-size:26.5px;font-weight:bold;">0</div></div></div></div></div>');
+
+      var el = document.getElementById('odo-' + user.cid);
+      topEntry = {
+        cid: user.cid,
+        lastSubs: Math.round(user.subscriberCountRealEst),
+        odo: new Odometer({
+          el: el,
+          value: user.subscriberCountRealEst,
+          duration: ODOMETER_ANIM_MS
+        })
+      };
+
+      // Same staged fade-in as fysc3.html, just for the single card.
+      await new Promise(resolve => {
+        $('#hola-' + user.cid).css('opacity', '0').show().animate({ opacity: '0.3' }, 300)
+          .animate({ opacity: '0.2' }, 300)
+          .animate({ opacity: '0.15' }, 300)
+          .animate({ opacity: '0.55' }, 500)
+          .animate({ opacity: '0.35' }, 300)
+          .animate({ opacity: '0.60' }, 300)
+          .animate({ opacity: '1' }, 900, resolve);
+      });
+    }
+
+    // Deliberately does NOT poll /checkForRefresh — that "Refresh Chart
+    // Globally" admin action is meant for fysc3.html only. This page used
+    // to reload itself on that same signal too, which was never
+    // intentional.
+    function updatet() {
+      var currhour = new Date().getHours();
+      if (typeof Hour !== "undefined" && Hour != currhour) {
+        window.location.reload();
+      }
+      safeRequireJSON('/top50_youtube_hexzd/live?akey=fysc-local-key&skey=fysc-local-secret', function (d) {
+        d.sort((a, b) =>
+          Math.round(b.subscriberCountRealEst) - Math.round(a.subscriberCountRealEst)
+        );
+
+        updateWindowLeader(d);
+
+        // Keep whoever's currently on screen ticking with their real live
+        // count regardless of where we are in the window — the number
+        // shouldn't go stale just because it's not time to switch yet.
+        if (topEntry) {
+          var current = d.find(u => u.cid === topEntry.cid);
+          if (current) editEntry(current.cid, Math.round(current.subscriberCountRealEst));
+        }
+
+        if (Date.now() - windowStartTime >= SWITCH_INTERVAL_MS && !isSwitchingCard) {
+          var nextUp = windowLeader; // null if nobody cleared the threshold this window
+          startNewWindow(d);
+
+          if (nextUp && (!topEntry || nextUp.user.cid !== topEntry.cid)) {
+            isSwitchingCard = true;
+            (async function () {
+              if (topEntry) {
+                $('#cname-' + topEntry.cid).text('Refreshing...');
+                await sleep(REFRESH_LABEL_MS);
+              }
+              await buildCard(nextUp.user, nextUp.rank);
+              isSwitchingCard = false;
+            })();
+          }
+        }
+      });
+    }
+
+    function loadChans() {
+      var loadingBg = $('<div class="loading-background"></div>');
+      var zmStatsElement = $('<div id="zm-stats" style="color: white; font-family: Gotham, sans-serif; text-shadow: -1px -1px 0 black, 1px -1px 0 black, -1px 1px 0 black, 1px 1px 0 black;"></div>');
+
+      $('body').append(loadingBg).append(zmStatsElement);
+
+      zmStatsElement.css({
+        'opacity': '100',
+        'position': 'absolute',
+        'top': '40%',
+        'left': '50%',
+        'transform': 'translate(-50%, -50%)',
+        'z-index': '10000'
+      });
+
+      safeRequireJSON('/top50_youtube_hexzd/live?akey=fysc-local-key&skey=fysc-local-secret', function (d) {
+        d.sort((a, b) =>
+          Math.round(b.subscriberCountRealEst) - Math.round(a.subscriberCountRealEst)
+        );
+
+        // Nobody has any gain yet on the very first snapshot — there's
+        // nothing prior to compare against. Seed the first window's
+        // baseline from this snapshot, and stand up whoever's currently
+        // ranked #1 as the initial card while the first 10-minute window
+        // plays out.
+        var initialUser = null;
+        var initialRank = -1;
+        windowStartSubs = {};
+        windowStartTime = Date.now();
+        for (var i = 0; i < Math.min(HOW_MANY_CHANS, d.length); i++) {
+          var u = d[i];
+          if (excluded.indexOf(u.cname) !== -1) continue;
+          windowStartSubs[u.cid] = Math.round(u.subscriberCountRealEst);
+          if (initialUser === null) {
+            initialUser = u;
+            initialRank = i + 1;
+          }
+        }
+
+        (async function () {
+          if (initialUser) {
+            await buildCard(initialUser, initialRank);
+          }
+
+          loadingBg.animate({ 'opacity': '0' }, 500, function () {
+            $(this).fadeOut(500, function () { $(this).remove(); });
+          });
+
+          setTimeout(function () {
+            var successText = $('<div class="success-text">Loaded succesfully.</div>');
+            zmStatsElement.append(successText);
+
+            setTimeout(function () {
+              successText.addClass('fade-out');
+              setTimeout(function () {
+                successText.remove();
+              }, 500);
+            }, 3000);
+          }, 500);
+        })();
+      });
+    }
+
+    window.onload = () => {
+      loadChans();
+      setInterval(updatet, 2000);
+    }
+  </script>
+</body>
+</html>

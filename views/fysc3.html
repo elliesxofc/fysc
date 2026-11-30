@@ -836,7 +836,7 @@ function startMinuteFireMeter(element, elebox, getTotalGain) {
           window.location.reload();
         }
       });
-      $.getJSON('/live?akey=fysc-local-key&skey=fysc-local-secret', function (d) {
+      $.getJSON('/top50_youtube_hexzd/live?akey=fysc-local-key&skey=fysc-local-secret', function (d) {
         var anyUpdated = false;
         for (var [a, b] of Object.entries(d)) {
           var user = b;

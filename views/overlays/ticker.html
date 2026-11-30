@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <title>LilianaAssets - FYSC Growth Ticker</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
+
+  <style>
+    /* Same reset as the other browser-source pages in this set: no default
+       body margin, transparent so only the ticker bar itself is visible in
+       OBS, and no scrollbar since the source is sized to fit exactly. */
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      overflow: hidden;
+    }
+    /* This page *is* the ticker — unlike fysc3_testing.html (where this
+       started as a bar overlaid on top of the card grid), here it just
+       fills whatever size the OBS browser source is given. Scrolls
+       continuously, right to left, forever — no fade/pause between
+       passes, matching the reference: content just keeps flowing and is
+       refreshed underneath at intervals (see REBUILD_INTERVAL_MS) rather
+       than stopping to reload. */
+    .ticker-wrap {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+      background: rgba(12, 12, 16, 0.8);
+    }
+    .ticker-track {
+      display: flex;
+      align-items: center;
+      white-space: nowrap;
+    }
+    .ticker-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 28px;
+      font-family: Inter, sans-serif;
+      font-weight: 600;
+      font-size: 16px;
+      color: #f2f3f5;
+      flex-shrink: 0;
+    }
+    .ticker-item .ticker-rank {
+      color: #7d8590;
+    }
+    .ticker-item .ticker-growth {
+      color: #6b7280;
+    }
+    .ticker-item .ticker-growth.up {
+      color: #2AA267;
+    }
+    .ticker-item .ticker-gap {
+      color: #f2c94c;
+    }
+    .ticker-item .ticker-sep {
+      color: rgba(255, 255, 255, 0.25);
+    }
+    .ticker-item.ticker-milestone .ticker-hit {
+      color: #f2c94c;
+    }
+    .ticker-item.ticker-milestone .ticker-time {
+      color: #7d8590;
+      font-weight: 400;
+    }
+    .ticker-item.ticker-gain .ticker-gained {
+      color: #56ccf2;
+    }
+    .ticker-item.ticker-rate .ticker-rate-value {
+      color: #2AA267;
+    }
+    .ticker-item.ticker-gapbetween .ticker-gapbetween-value {
+      color: #f2c94c;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="ticker-wrap" id="ticker-wrap"><div class="ticker-track" id="ticker-track"></div></div>
+
+  <script type="text/javascript">
+    // Same live top50 endpoint and exclusion list fysc3_testing.html uses,
+    // polled independently here since this runs as its own OBS browser
+    // source with no shared state with that page.
+    const API_URL = '/top50_youtube_hexzd/live?akey=fysc-local-key&skey=fysc-local-secret';
+    const excluded = ['RyanTheYT', 'YouTube Movies', 'Gaming', 'Music', 'Jarold', 'Orestas', 'Alex YT'];
+    const howManyChans = 49;
+
+    // How many recent polls each channel's per-item growth badge (the
+    // small "+X" next to its name) is measured across.
+    const MAX_HISTORY_POINTS = 20;
+    const POLL_MS = 5000;
+
+    // Longer-window snapshots, sampled far more sparsely than the 5s poll,
+    // for the "gained X in 1 hour / 24 hours" stats — those need real
+    // wall-clock lookback, not just "the last 20 polls".
+    const SNAPSHOT_INTERVAL_MS = 60 * 1000;
+    const SNAPSHOT_MAX_AGE_MS = 26 * 60 * 60 * 1000; // a bit over a day, so the 24h lookup has margin
+
+    // Continuous marquee, per the reference: no fade, no pause, text just
+    // keeps flowing right to left forever. Speed is pixels/second rather
+    // than a fixed duration, so longer content (more channels/specials
+    // built into one pass) scrolls at a constant reading pace instead of
+    // taking proportionally longer or shorter. Content itself still needs
+    // to refresh periodically to reflect new data — REBUILD_INTERVAL_MS
+    // controls how often that happens; each rebuild restarts the loop
+    // fresh rather than trying to hot-swap content mid-scroll.
+    const SCROLL_SPEED_PX_PER_SEC = 110;
+    const REBUILD_INTERVAL_MS = 25000;
+
+    // cid -> { cname, rank, lastSubs, history, snapshots }. Keyed by cid
+    // (not array position) so a channel's tracked data stays attached to
+    // it even as ranks shift and the sorted list reorders around it.
+    const channelData = {};
+
+    // Milestone messages ("#29 MARK ROBER HIT 82.9M SUBSCRIBERS") fire
+    // whenever a channel's estimated count crosses a multiple of this —
+    // e.g. 82,900,000 and 62,600,000 are both exact multiples of 100,000,
+    // which is what a "hit X subscribers" moment actually is here: not a
+    // suspiciously round total, just the nearest 100K line being crossed.
+    const MILESTONE_STEP = 100000;
+    // Keeps the ticker from growing unbounded — oldest milestones just
+    // scroll out of rotation once newer ones push past this cap.
+    const MAX_MILESTONE_EVENTS = 20;
+    const milestoneEvents = [];
+
+    // "Gained X subscribers in Y" windows to check every cycle, and the
+    // minimum gain (noise floor) for each before it's worth a mention.
+    const GAIN_WINDOWS = [
+      { ms: 60 * 60 * 1000, label: '1 HOUR', minGain: 1000 },
+      { ms: 24 * 60 * 60 * 1000, label: '24 HOURS', minGain: 5000 }
+    ];
+    const MAX_GAIN_ITEMS = 6;
+
+    function recordMilestone(cname, rank, value) {
+      milestoneEvents.unshift({ cname: cname, rank: rank, value: value, timestamp: Date.now() });
+      if (milestoneEvents.length > MAX_MILESTONE_EVENTS) {
+        milestoneEvents.length = MAX_MILESTONE_EVENTS;
+      }
+    }
+
+    function formatDiff(diff) {
+      if (diff < 1000) return diff.toString();
+      return Number(diff / 1000).toPrecision(3).replace(/\.?0+$/, "") + "K";
+    }
+
+    // Same idea as formatDiff but also handles millions (K only isn't
+    // enough for totals like "82.9M subscribers").
+    function formatCount(value) {
+      if (value >= 1000000) return Number(value / 1000000).toPrecision(3).replace(/\.?0+$/, "") + "M";
+      if (value >= 1000) return Number(value / 1000).toPrecision(3).replace(/\.?0+$/, "") + "K";
+      return value.toString();
+    }
+
+    function formatTimeAgo(timestamp) {
+      const diffSec = Math.floor((Date.now() - timestamp) / 1000);
+      if (diffSec < 60) return 'just now';
+      const diffMin = Math.floor(diffSec / 60);
+      if (diffMin < 60) return diffMin + (diffMin === 1 ? ' minute ago' : ' minutes ago');
+      const diffHr = Math.floor(diffMin / 60);
+      if (diffHr < 24) return diffHr + (diffHr === 1 ? ' hour ago' : ' hours ago');
+      const diffDay = Math.floor(diffHr / 24);
+      return diffDay + (diffDay === 1 ? ' day ago' : ' days ago');
+    }
+
+    // Finds the latest snapshot that's still at least `ageMs` old — the
+    // best available stand-in for "this channel's count exactly ageMs
+    // ago" given we only sample once a minute. Returns null if this page
+    // hasn't been running long enough yet to have one that old.
+    function findSnapshotAtLeast(chan, ageMs) {
+      const cutoff = Date.now() - ageMs;
+      for (let i = chan.snapshots.length - 1; i >= 0; i--) {
+        if (chan.snapshots[i].timestamp <= cutoff) return chan.snapshots[i];
+      }
+      return null;
+    }
+
+    function getOrderedChans() {
+      return Object.values(channelData).sort((a, b) => a.rank - b.rank);
+    }
+
+    // Extrapolates an hourly gain rate from the short-term history window
+    // (sampled every POLL_MS) — this is what powers the "GAINS X
+    // SUBSCRIBERS PER HOUR" ticker phrasing, matching the reference's
+    // live-feeling per-hour callouts. Needs at least 2 points; returns 0
+    // otherwise (channel just appeared, nothing to extrapolate from yet).
+    function getHourlyRate(chan) {
+      if (chan.history.length < 2) return 0;
+      const growth = chan.history[chan.history.length - 1] - chan.history[0];
+      const windowMs = POLL_MS * (chan.history.length - 1);
+      return Math.round(growth * (3600000 / windowMs));
+    }
+
+    // "Gained +X subscribers in 1 hour / 24 hours" items — computed fresh
+    // each cycle from current snapshots rather than logged as discrete
+    // events, since they describe an ongoing rate, not a one-off moment.
+    // Capped to the biggest MAX_GAIN_ITEMS across both windows combined so
+    // 49 channels x 2 windows doesn't flood the ticker.
+    function buildGainItems(orderedChans) {
+      const candidates = [];
+      orderedChans.forEach(chan => {
+        GAIN_WINDOWS.forEach(win => {
+          const snap = findSnapshotAtLeast(chan, win.ms);
+          if (!snap) return;
+          const gain = chan.lastSubs - snap.subs;
+          if (gain >= win.minGain) {
+            candidates.push({ chan: chan, gain: gain, label: win.label });
+          }
+        });
+      });
+      candidates.sort((a, b) => b.gain - a.gain);
+      return candidates.slice(0, MAX_GAIN_ITEMS).map(c => (
+        '<span class="ticker-item ticker-gain">' +
+          '&#128200;' +
+          '<span class="ticker-rank">#' + c.chan.rank + '</span>' +
+          '<span class="ticker-name">' + c.chan.cname + '</span>' +
+          '<span class="ticker-gained">GAINED +' + formatCount(c.gain) + ' SUBSCRIBERS IN ' + c.label + '</span>' +
+        '</span>'
+      ));
+    }
+
+    // "THE GAP BETWEEN #A and #B IS X" — one item per build cycle,
+    // picking whichever adjacent pair currently has the SMALLEST gap
+    // (the most "about to flip" pair, and the most interesting one to
+    // call out), matching the reference's narrative gap callouts.
+    function buildGapBetweenItem(orderedChans) {
+      let closest = null;
+      for (let i = 0; i < orderedChans.length - 1; i++) {
+        const a = orderedChans[i];
+        const b = orderedChans[i + 1];
+        const gap = Math.abs(a.lastSubs - b.lastSubs);
+        if (!closest || gap < closest.gap) {
+          closest = { a: a, b: b, gap: gap };
+        }
+      }
+      if (!closest) return null;
+      return (
+        '<span class="ticker-item ticker-gapbetween">' +
+          '&#9889;' +
+          '<span class="ticker-gapbetween-value">THE GAP BETWEEN</span>' +
+          '<span class="ticker-rank">#' + closest.a.rank + '</span>' +
+          '<span class="ticker-name">' + closest.a.cname + '</span>' +
+          '<span class="ticker-gapbetween-value">AND</span>' +
+          '<span class="ticker-rank">#' + closest.b.rank + '</span>' +
+          '<span class="ticker-name">' + closest.b.cname + '</span>' +
+          '<span class="ticker-gapbetween-value">IS ' + formatCount(closest.gap) + '</span>' +
+        '</span>'
+      );
+    }
+
+    // Builds one full pass's worth of content (not duplicated — this is a
+    // single scroll-across, not an infinite loop) into the track: every
+    // channel's rank/name/recent-growth/gap-to-next, with milestone "HIT"
+    // and "GAINED...IN..." items spread through at a rate of one every 5
+    // channel entries.
+    function buildTickerContent(track, orderedChans) {
+      const channelItems = orderedChans.map((chan) => {
+        const rate = getHourlyRate(chan);
+        const growthHtml = rate > 0
+          ? '<span class="ticker-growth up">&#9650; GAINS +' + formatDiff(rate) + ' SUBSCRIBERS PER HOUR</span>'
+          : '<span class="ticker-growth">STEADY</span>';
+
+        return (
+          '<span class="ticker-item">' +
+            '<span class="ticker-rank">#' + chan.rank + '</span>' +
+            '<span class="ticker-name">' + chan.cname + '</span>' +
+            growthHtml +
+          '</span>'
+        );
+      });
+
+      const milestoneItems = milestoneEvents.map(ev => (
+        '<span class="ticker-item ticker-milestone">' +
+          '&#128640;' +
+          '<span class="ticker-rank">#' + ev.rank + '</span>' +
+          '<span class="ticker-name">' + ev.cname + '</span>' +
+          '<span class="ticker-hit">HIT ' + formatCount(ev.value) + ' SUBSCRIBERS</span>' +
+          '<span class="ticker-sep">&#8226;</span>' +
+          '<span class="ticker-time">' + formatTimeAgo(ev.timestamp) + '</span>' +
+        '</span>'
+      ));
+
+      const gainItems = buildGainItems(orderedChans);
+      const gapBetweenItem = buildGapBetweenItem(orderedChans);
+
+      // Alternate the "special" item kinds together so none of them
+      // crowd out the others, then interleave that combined pool through
+      // the channel list.
+      const specials = [];
+      let mi = 0, gi = 0;
+      while (mi < milestoneItems.length || gi < gainItems.length) {
+        if (mi < milestoneItems.length) specials.push(milestoneItems[mi++]);
+        if (gi < gainItems.length) specials.push(gainItems[gi++]);
+      }
+      if (gapBetweenItem) specials.push(gapBetweenItem);
+
+      const merged = [];
+      channelItems.forEach((html, idx) => {
+        merged.push(html);
+        if (specials.length && (idx + 1) % 5 === 0) {
+          merged.push(specials[Math.floor(idx / 5) % specials.length]);
+        }
+      });
+
+      track.innerHTML = merged.join('');
+    }
+
+    // Keeps channelData current: fetches the live top50, updates each
+    // channel's rank/count/short-term history, checks for newly-crossed
+    // 100K milestones, and — throttled to once a minute per channel —
+    // records a long-term snapshot for the "gained X in Y" lookups. Runs
+    // on its own 5s cadence, decoupled from the ~25s display cycle below.
+    function poll() {
+      fetch(API_URL)
+        .then(res => res.json())
+        .then(d => {
+          const ranked = d
+            .filter(u => excluded.indexOf(u.cname) === -1)
+            .sort((a, b) => Math.round(b.subscriberCountRealEst) - Math.round(a.subscriberCountRealEst))
+            .slice(0, howManyChans);
+
+          const now = Date.now();
+          ranked.forEach((user, idx) => {
+            const rank = idx + 1;
+            const newSubs = user.subscriberCountRealEst;
+            let chan = channelData[user.cid];
+            if (!chan) {
+              channelData[user.cid] = {
+                cname: user.cname,
+                rank: rank,
+                lastSubs: newSubs,
+                history: [newSubs],
+                snapshots: [{ timestamp: now, subs: newSubs }]
+              };
+              return; // no baseline yet — nothing to compare, skip milestone check
+            }
+
+            const oldTier = Math.floor(chan.lastSubs / MILESTONE_STEP);
+            const newTier = Math.floor(newSubs / MILESTONE_STEP);
+            if (newTier > oldTier) {
+              recordMilestone(user.cname, rank, newTier * MILESTONE_STEP);
+            }
+
+            chan.cname = user.cname;
+            chan.rank = rank;
+            chan.lastSubs = newSubs;
+            chan.history.push(newSubs);
+            if (chan.history.length > MAX_HISTORY_POINTS) {
+              chan.history.shift();
+            }
+
+            const lastSnap = chan.snapshots[chan.snapshots.length - 1];
+            if (!lastSnap || now - lastSnap.timestamp >= SNAPSHOT_INTERVAL_MS) {
+              chan.snapshots.push({ timestamp: now, subs: newSubs });
+              while (chan.snapshots.length && now - chan.snapshots[0].timestamp > SNAPSHOT_MAX_AGE_MS) {
+                chan.snapshots.shift();
+              }
+            }
+          });
+        });
+    }
+
+    // Drives the actual marquee: build content from whatever channelData
+    // looks like right now, duplicate it back-to-back in the track, and
+    // scroll continuously and seamlessly from the start of copy 1 to the
+    // start of copy 2 — visually indistinguishable from an infinite loop,
+    // since copy 2 is sitting right where copy 1 just was. Content is
+    // rebuilt (and the loop restarted fresh) every REBUILD_INTERVAL_MS to
+    // stay current — that's the only point where the animation restarts;
+    // otherwise it never stops, fades, or pauses. Uses the Web Animations
+    // API (safe here — this only ever runs inside OBS's Chromium-based
+    // browser source) since the scroll distance depends on the actual
+    // measured content width, which changes every rebuild.
+    let currentAnim = null;
+    let rebuildTimer = null;
+
+    function startLoop(wrap, track) {
+      const orderedChans = getOrderedChans();
+      if (orderedChans.length < 2) {
+        rebuildTimer = setTimeout(() => startLoop(wrap, track), 1000);
+        return;
+      }
+
+      buildTickerContent(track, orderedChans);
+      const singleCopyWidth = track.scrollWidth;
+      // Duplicate the just-built content so there's a second identical
+      // copy immediately following the first — the seamless loop point.
+      track.innerHTML += track.innerHTML;
+
+      wrap.style.opacity = '1';
+
+      if (currentAnim) currentAnim.cancel();
+      const duration = (singleCopyWidth / SCROLL_SPEED_PX_PER_SEC) * 1000;
+      currentAnim = track.animate(
+        [
+          { transform: 'translateX(0)' },
+          { transform: 'translateX(' + (-singleCopyWidth) + 'px)' }
+        ],
+        { duration: duration, easing: 'linear', iterations: Infinity }
+      );
+
+      rebuildTimer = setTimeout(() => startLoop(wrap, track), REBUILD_INTERVAL_MS);
+    }
+
+    function runTickerCycle() {
+      const wrap = document.getElementById('ticker-wrap');
+      const track = document.getElementById('ticker-track');
+      if (!wrap || !track) return;
+      startLoop(wrap, track);
+    }
+
+    window.onload = () => {
+      poll();
+      setInterval(poll, POLL_MS);
+      runTickerCycle();
+    };
+  </script>
+</body>
+</html>

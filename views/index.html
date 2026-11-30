@@ -1,12 +1,95 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>document</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FYSC</title>
+<style>
+  * { box-sizing: border-box; }
+  body { background: #000; color: #fff; font-family: Arial, sans-serif; margin: 0; padding: 24px 20px 40px; }
+  .wrap { max-width: 1000px; margin: 0 auto; }
+  h1 { font-size: 26px; margin: 0 0 6px; }
+  h2 { font-size: 16px; margin: 28px 0 10px; color: #ccc; text-transform: uppercase; letter-spacing: .06em; }
+  p { color: #aaa; font-size: 14px; line-height: 1.5; margin: 4px 0 10px; }
+  code { background: #222; padding: 1px 6px; border-radius: 4px; font-size: 13px; color: #ddd; }
+  #live { border: 1px solid #333; border-radius: 8px; padding: 12px 14px; margin: 16px 0 4px; font-size: 14px; line-height: 1.5; }
+  #live b { font-weight: normal; }
+  #live.on b { color: #6fdc8c; } #live.off b { color: #ffcc66; }
+  #live a { color: #4da3ff; word-break: break-all; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+  a.card { display: block; padding: 12px 14px; border: 1px solid #2a2a2a; border-radius: 8px; background: #0d0d0d; color: #fff; text-decoration: none; }
+  a.card:hover { border-color: #007BFF; background: #101820; }
+  a.card .name { font-size: 15px; margin-bottom: 4px; }
+  a.card .what { font-size: 12px; color: #999; line-height: 1.4; }
+  a.card .file { font-size: 11px; color: #666; margin-top: 6px; font-family: Consolas, monospace; }
+  a.card.main { border-color: #1d3557; }
+</style>
 </head>
 <body>
-    click here for the chart site
-    <a></a>
+<div class="wrap">
+  <h1>FYSC</h1>
+  <p>Your FYSC server is running. Add any page below to OBS as a <b>Browser source</b> (1920×1080), or open it here.</p>
+  <div id="live" class="off"><b>&#9679; Checking...</b></div>
+
+  <h2>Setup</h2>
+  <div class="grid">
+    <a class="card main" href="commands.html"><div class="name">Commands</div><div class="what">Every chat command: how many subs it gives, its reply, on/off, custom commands, and the lines to paste into Nightbot.</div><div class="file">commands.html</div></a>
+    <a class="card main" href="admin.html"><div class="name">Admin panel</div><div class="what">Rename, set subs or growth, reset, add channels, refresh the chart.</div><div class="file">admin.html</div></a>
+    <a class="card" href="checkping.html"><div class="name">Ping test</div><div class="what">How fast the server answers.</div><div class="file">checkping.html</div></a>
+  </div>
+
+  <h2>Stream scenes and charts</h2>
+  <div class="grid">
+    <a class="card main" href="scene_main.html"><div class="name">Main stream scene</div><div class="what">The full stream layout: chart, live stats, chat commands and effects in one page.</div><div class="file">scene_main.html</div></a>
+    <a class="card main" href="fysc3.html"><div class="name">FYSC chart</div><div class="what">The top 50 chart.</div><div class="file">fysc3.html</div></a>
+    <a class="card" href="fysc3_top105.html"><div class="name">Top 105 chart</div><div class="what">A bigger chart with 105 channels.</div><div class="file">fysc3_top105.html</div></a>
+    <a class="card" href="fysc3_alternative.html"><div class="name">Chart (alternative)</div><div class="what">Another look for the top 50 chart.</div><div class="file">fysc3_alternative.html</div></a>
+    <a class="card" href="fysc3_alternative_withodoeffect.html"><div class="name">Chart (alternative, odometer effect)</div><div class="what">The alternative chart with rolling-number effects.</div><div class="file">fysc3_alternative_withodoeffect.html</div></a>
+    <a class="card" href="fysc2.html"><div class="name">Classic chart</div><div class="what">The original FYSC chart layout.</div><div class="file">fysc2.html</div></a>
+    <a class="card" href="fyscchannels.html"><div class="name">Channel list</div><div class="what">Every channel in the season.</div><div class="file">fyscchannels.html</div></a>
+  </div>
+
+  <h2>Battles</h2>
+  <div class="grid">
+    <a class="card" href="battle.html"><div class="name">Battle</div><div class="what">Two channels head to head (start one with !battle).</div><div class="file">battle.html</div></a>
+    <a class="card" href="battle2.html"><div class="name">Battle 2</div><div class="what">A second battle layout.</div><div class="file">battle2.html</div></a>
+    <a class="card" href="battle_alternative.html"><div class="name">Battle (alternative)</div><div class="what">Battle in the alternative style.</div><div class="file">battle_alternative.html</div></a>
+    <a class="card" href="battle_halloween.html"><div class="name">Battle (Halloween)</div><div class="what">Battle with the Halloween theme.</div><div class="file">battle_halloween.html</div></a>
+  </div>
+
+  <h2>Overlays</h2>
+  <div class="grid">
+    <a class="card" href="overlays/ticker.html"><div class="name">Growth ticker</div><div class="what">A scrolling ticker with every channel's growth.</div><div class="file">overlays/ticker.html</div></a>
+    <a class="card" href="overlays/totalsubs.html"><div class="name">Total subscribers</div><div class="what">All channels' subscribers added up.</div><div class="file">overlays/totalsubs.html</div></a>
+    <a class="card" href="overlays/top51display_2.html"><div class="name">Fastest growing</div><div class="what">The fastest growing channel right now.</div><div class="file">overlays/top51display_2.html</div></a>
+    <a class="card" href="top51display.html"><div class="name">#51 chart</div><div class="what">The channel just outside the top 50.</div><div class="file">top51display.html</div></a>
+    <a class="card" href="fastchans.html"><div class="name">Fastest growing (classic)</div><div class="what">The original fastest growing channel card.</div><div class="file">fastchans.html</div></a>
+    <a class="card" href="overlays/top5usedcommands.html"><div class="name">Top 5 used commands</div><div class="what">The most used chat commands on your live stream. Add <code>?videoId=</code> and your stream's video ID.</div><div class="file">overlays/top5usedcommands.html?videoId=...</div></a>
+    <a class="card" href="overlays/effect_countdown.html"><div class="name">Effect countdown</div><div class="what">Counts down to the next random effect event.</div><div class="file">overlays/effect_countdown.html</div></a>
+    <a class="card" href="stats.html"><div class="name">Live stats</div><div class="what">Live YouTube stats with rolling numbers.</div><div class="file">stats.html</div></a>
+    <a class="card" href="title.html"><div class="name">Title</div><div class="what">Title card for the stream.</div><div class="file">title.html</div></a>
+    <a class="card" href="title2.html"><div class="name">Title 2</div><div class="what">A second title card ("Top 50 Live Subscriber Count").</div><div class="file">title2.html</div></a>
+    <a class="card" href="Local-Time.html"><div class="name">Local time</div><div class="what">A clock.</div><div class="file">Local-Time.html</div></a>
+    <a class="card" href="loading.html"><div class="name">Loading</div><div class="what">A loading animation for scene changes.</div><div class="file">loading.html</div></a>
+  </div>
+</div>
+<script>
+  // Shows whether a tunnel (npm run live) is putting this server on the internet.
+  async function checkLive() {
+    const box = document.getElementById('live');
+    try {
+      const t = await (await fetch('api/tunnel', { cache: 'no-store' })).json();
+      if (t.url) {
+        box.className = 'on';
+        box.innerHTML = '<b>&#9679; Live on the internet:</b> <a href="' + t.url + '" target="_blank" rel="noopener">' + t.url + '</a><br>' +
+          'Nightbot reaches your server through this address. It changes every time the tunnel restarts; copy your commands again from <a href="commands.html">Commands</a> after a restart.';
+        return;
+      }
+    } catch (e) {}
+    box.className = 'off';
+    box.innerHTML = '<b>&#9679; Only on this PC.</b> Nightbot can\'t reach it yet. Start the server with <code>npm run live</code> to put it on the internet (see the README, "Going live").';
+  }
+  checkLive(); setInterval(checkLive, 10000);
+</script>
 </body>
 </html>
