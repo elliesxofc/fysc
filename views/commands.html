@@ -4,97 +4,194 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>FYSC Commands</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
+  :root {
+    --bg: #0b0c0f;
+    --surface: #16181d;
+    --surface-2: #1d2026;
+    --border: #2a2d34;
+    --text: #f2f3f5;
+    --text-dim: #9aa0ab;
+    --accent: #6366f1;
+    --accent-hover: #4f46e5;
+    --danger: #ef4444;
+    --success: #22c55e;
+    --warn: #f59e0b;
+  }
   * { box-sizing: border-box; }
-  body { background: #000; color: #fff; font-family: Arial, sans-serif; margin: 0; padding: 20px; }
-  h1 { font-size: 22px; margin: 0 0 4px; }
-  h2 { font-size: 17px; margin: 28px 0 8px; }
-  p, .hint { color: #aaa; font-size: 13px; line-height: 1.45; margin: 4px 0 10px; }
-  a { color: #4da3ff; }
-  code { background: #222; padding: 1px 5px; border-radius: 4px; font-size: 12px; color: #ddd; }
-  .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 14px 0; }
-  .bar label { color: #ccc; font-size: 13px; }
+  body {
+    margin: 0; min-height: 100vh;
+    background: radial-gradient(circle at 20% -10%, #1c1f2e, var(--bg) 55%);
+    color: var(--text); font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    padding: 40px 24px 110px;
+  }
+  .page { max-width: 1180px; margin: 0 auto; }
+  header.top { margin-bottom: 28px; display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+  header.top h1 { font-size: 24px; margin: 0 0 6px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+  header.top p { margin: 0; color: var(--text-dim); font-size: 14px; max-width: 640px; line-height: 1.5; }
+  .badge-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); box-shadow: 0 0 0 3px rgba(34,197,94,.15); display: inline-block; flex-shrink: 0; }
+  a { color: #a5b4fc; }
+  code { background: var(--surface-2); border: 1px solid var(--border); padding: 1px 6px; border-radius: 5px; font-size: 12px; color: #c7cbd3; font-family: Consolas, 'SF Mono', monospace; }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 12px; margin-bottom: 18px; transition: border-color .2s; }
+  .card:hover { border-color: #3a3e47; }
+  .card-head { display: flex; align-items: center; gap: 12px; }
+  .card-icon { width: 34px; height: 34px; border-radius: 10px; background: var(--surface-2); display: flex; align-items: center; justify-content: center; color: var(--accent); font-size: 16px; font-weight: 700; flex-shrink: 0; }
+  .card h2 { font-size: 15px; margin: 0; font-weight: 600; }
+  .card p.desc, p.hint { margin: 0; font-size: 12.5px; color: var(--text-dim); line-height: 1.5; }
+  .connect { border-color: #3a3660; background: linear-gradient(180deg, #1b1930, var(--surface)); }
+  .connect .card-icon { color: #a5b4fc; background: #2a2650; }
+
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+  .field { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 160px; }
+  .field.grow { flex: 2; min-width: 260px; }
+  label.field-label { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-dim); font-weight: 600; }
   input[type=text], input[type=password], input[type=number] {
-    padding: 8px 10px; border: 1px solid #555; border-radius: 5px; background: #222; color: #fff; font-size: 14px; width: 100%;
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;
+    color: var(--text); font-size: 14px; font-family: inherit; width: 100%; outline: none; transition: border-color .15s, box-shadow .15s;
   }
-  .bar input { width: 230px; }
+  input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(99,102,241,.2); }
+  input::placeholder { color: #5b606b; }
+  input[type=number] { -moz-appearance: textfield; }
+  input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
   button, .link-button {
-    padding: 9px 16px; border: none; border-radius: 5px; background: #007BFF; color: #fff; cursor: pointer;
-    font-size: 14px; text-decoration: none; display: inline-block; white-space: nowrap;
+    border: none; border-radius: 8px; padding: 10px 16px; background: var(--accent); color: #fff; font-weight: 600; font-size: 13.5px;
+    font-family: inherit; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    transition: background .15s, transform .1s, color .15s; text-decoration: none; white-space: nowrap;
   }
-  button:hover, .link-button:hover { background: #0056b3; }
-  button.grey { background: #333; } button.grey:hover { background: #444; }
-  button.red { background: #8b1e1e; } button.red:hover { background: #a82424; }
-  button.small { padding: 6px 10px; font-size: 12px; }
-  .table-wrap { overflow-x: auto; border: 1px solid #333; border-radius: 6px; }
-  table { border-collapse: collapse; width: 100%; min-width: 860px; }
-  body.show-adv table { min-width: 1250px; }
+  button:hover, .link-button:hover { background: var(--accent-hover); }
+  button:active { transform: scale(.97); }
+  button.grey, .link-button.ghost { background: transparent; border: 1px solid var(--border); color: var(--text-dim); }
+  button.grey:hover, .link-button.ghost:hover { background: var(--surface-2); color: var(--text); }
+  button.red { background: #3a1414; color: #ff8f8f; border: 1px solid #5c1f1f; }
+  button.red:hover { background: #4a1818; }
+  button.small { padding: 6px 11px; font-size: 12px; border-radius: 7px; }
+
+  #addrNote { display: block; font-size: 12.5px; color: var(--text-dim); line-height: 1.5; min-height: 18px; }
+  #addrNote b { font-weight: 600; color: var(--success); margin-right: 4px; } #addrNote button { margin-left: 6px; vertical-align: middle; }
+  #addrNote b::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: currentColor; margin-right: 7px; vertical-align: 1px; box-shadow: 0 0 0 3px rgba(34,197,94,.15); }
+  #addrNote.warn b { color: var(--warn); }
+  #addrNote.warn b::before { box-shadow: 0 0 0 3px rgba(245,158,11,.15); }
+
+  .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .switch { display: inline-flex; align-items: center; gap: 9px; font-size: 13px; color: var(--text-dim); cursor: pointer; user-select: none; }
+  .switch input { appearance: none; -webkit-appearance: none; width: 34px; height: 20px; border-radius: 20px; background: var(--surface-2); border: 1px solid var(--border); position: relative; cursor: pointer; transition: background .15s, border-color .15s; margin: 0; flex-shrink: 0; }
+  .switch input::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #6b7180; transition: transform .15s, background .15s; }
+  .switch input:checked { background: var(--accent); border-color: var(--accent); }
+  .switch input:checked::after { transform: translateX(14px); background: #fff; }
+  .count { font-size: 12px; color: var(--text-dim); }
+
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+  table { border-collapse: collapse; width: 100%; min-width: 900px; }
+  body.show-adv table { min-width: 1260px; }
   .adv-col { display: none; } body.show-adv .adv-col { display: table-cell; }
-  .toggle { display: inline-flex; gap: 6px; align-items: center; color: #ccc; font-size: 13px; cursor: pointer; margin: 0 0 8px; }
-  #addrNote { font-size: 13px; color: #aaa; margin: -4px 0 10px; } #addrNote b { color: #6fdc8c; font-weight: normal; } #addrNote.warn b { color: #ffcc66; }
-  #addrNote button { margin-left: 6px; }
-  th, td { border-bottom: 1px solid #222; padding: 7px 8px; text-align: left; vertical-align: middle; font-size: 13px; }
-  th { background: #111; color: #bbb; font-weight: normal; position: sticky; top: 0; }
+  th, td { padding: 8px 10px; text-align: left; vertical-align: middle; font-size: 13px; border-bottom: 1px solid #22252b; }
+  tbody tr:last-child td { border-bottom: none; }
+  th { background: #13151a; color: var(--text-dim); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; font-weight: 600; position: sticky; top: 0; z-index: 1; }
+  th .hint { text-transform: none; letter-spacing: 0; font-weight: 400; }
+  tbody tr:hover td { background: rgba(255,255,255,.015); }
   tr.off td { opacity: .45; } tr.off td.keep { opacity: 1; }
-  td.chat input { width: 160px; } td.type input { width: 150px; } td.gain input { width: 115px; } td.cd input { width: 85px; } td.reply input { min-width: 220px; }
-  .tag { font-size: 11px; padding: 2px 6px; border-radius: 10px; background: #1d3557; color: #9cc9ff; }
-  .tag.custom { background: #3a2a00; color: #ffcc66; }
-  #status { min-height: 20px; font-size: 14px; margin: 10px 0; }
-  #status.ok { color: #6fdc8c; } #status.err { color: #ff7b7b; }
-  .add { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; align-items: end; max-width: 1000px; }
-  .add label { display: block; font-size: 12px; color: #aaa; margin-bottom: 4px; }
-  pre { background: #111; border: 1px solid #333; border-radius: 6px; padding: 10px; white-space: pre-wrap; word-break: break-all; font-size: 12px; color: #ddd; }
-  .extra { display: grid; grid-template-columns: 130px 1fr auto; gap: 6px 10px; align-items: center; max-width: 1100px; }
-  .extra code { display: block; padding: 6px 8px; white-space: pre-wrap; word-break: break-all; }
+  td input[type=text], td input[type=number] { padding: 7px 9px; font-size: 13px; border-radius: 7px; }
+  td.chat input { width: 165px; } td.type input { width: 160px; } td.gain input { width: 118px; } td.cd input { width: 92px; } td.reply input { min-width: 230px; }
+  td.keep:first-child { width: 52px; }
+  .tag { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 20px; background: #1f2340; color: #a5b4fc; }
+  .tag.custom { background: #33270b; color: #fbbf24; }
+  /* the On column uses the same switch look */
+  td.keep input[type=checkbox] { appearance: none; -webkit-appearance: none; width: 34px; height: 20px; border-radius: 20px; background: var(--surface-2); border: 1px solid var(--border); position: relative; cursor: pointer; margin: 0; transition: background .15s; }
+  td.keep input[type=checkbox]::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #6b7180; transition: transform .15s, background .15s; }
+  td.keep input[type=checkbox]:checked { background: var(--success); border-color: var(--success); }
+  td.keep input[type=checkbox]:checked::after { transform: translateX(14px); background: #fff; }
+
+  .savebar {
+    position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); width: min(1180px, calc(100% - 32px));
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px; z-index: 50;
+    background: rgba(22,24,29,.92); backdrop-filter: blur(8px); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 12px 30px rgba(0,0,0,.45);
+  }
+  #status { flex: 1; min-width: 180px; font-size: 13px; color: var(--text-dim); display: flex; align-items: center; gap: 8px; }
+  #status:not(:empty)::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--text-dim); flex-shrink: 0; }
+  #status.ok { color: var(--success); } #status.ok::before { background: var(--success); box-shadow: 0 0 0 3px rgba(34,197,94,.15); }
+  #status.err { color: #ff8f8f; } #status.err::before { background: var(--danger); box-shadow: 0 0 0 3px rgba(239,68,68,.15); }
+
+  .add { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: end; }
+  .extra { display: grid; grid-template-columns: 110px 1fr auto; gap: 8px 12px; align-items: center; }
+  .extra b { font-size: 13px; font-weight: 600; }
+  .extra code { display: block; padding: 8px 10px; white-space: pre-wrap; word-break: break-all; font-size: 11.5px; line-height: 1.5; }
+  @media (max-width: 640px) {
+    body { padding: 24px 14px 130px; }
+    .savebar { padding: 10px; gap: 8px; bottom: 10px; } .savebar button { padding: 8px 11px; font-size: 12.5px; } #status { flex-basis: 100%; }
+    .extra { grid-template-columns: 1fr auto; } .extra b { grid-column: 1 / -1; margin-top: 6px; }
+  }
 </style>
 </head>
 <body>
+<div class="page">
 
-<h1>FYSC Commands</h1>
-<p>The hub for every chat command. Change how many subs a command can give, its reply, turn it on or off, or add your own.
-   Each chat use gives a random amount from 0 up to the max gain. Press <b>Save</b> when you're done.</p>
+<header class="top">
+  <div>
+    <h1><span class="badge-dot"></span>FYSC Commands</h1>
+    <p>Every chat command in one place: how many subs it can give, its reply, on or off, and your own custom commands. Each chat use gives a random amount from 0 up to the max gain.</p>
+  </div>
+  <a class="link-button ghost" href="admin.html">&larr; Admin panel</a>
+</header>
 
-<div class="bar">
-  <label for="adminPassword">Admin password</label>
-  <input type="password" id="adminPassword" placeholder="from admin_panel_secret.json" autocomplete="current-password">
-  <label for="serverUrl">Server address for Nightbot</label>
-  <input type="text" id="serverUrl" placeholder="https://your-server.example" style="width:320px">
-  <a class="link-button" href="admin.html">&larr; Admin panel</a>
+<section class="card connect">
+  <div class="card-head"><div class="card-icon">&#128279;</div><div><h2>Connection</h2><p class="desc">Where Nightbot reaches your server, and the password that unlocks saving.</p></div></div>
+  <div class="row">
+    <div class="field">
+      <label class="field-label" for="adminPassword">Admin password</label>
+      <input type="password" id="adminPassword" placeholder="from admin_panel_secret.json" autocomplete="current-password">
+    </div>
+    <div class="field grow">
+      <label class="field-label" for="serverUrl">Server address for Nightbot</label>
+      <input type="text" id="serverUrl" placeholder="https://your-server.example">
+    </div>
+  </div>
+  <div id="addrNote"></div>
+  <p class="hint">Every Nightbot command also needs your command key (<code>commandKey.json</code>); once the admin password is in, the Copy buttons put it in for you.</p>
+</section>
+
+<section class="card">
+  <div class="toolbar">
+    <div class="card-head"><div class="card-icon">#</div><div><h2>Post commands</h2><p class="desc">Edit straight in the table, then press Save.</p></div></div>
+    <label class="switch"><input type="checkbox" id="advToggle"> Website and cooldown settings</label>
+  </div>
+  <div class="table-wrap">
+  <table>
+    <thead><tr>
+      <th>On</th><th>Chat command</th><th>Type (in the URL)</th><th>Max gain</th><th class="adv-col">Website max</th><th class="adv-col">Website min</th><th class="adv-col">Cooldown (s)</th><th>Reply <span class="hint">({type}, {gain})</span></th><th></th><th>Nightbot</th><th></th>
+    </tr></thead>
+    <tbody id="rows"><tr><td colspan="11">Loading...</td></tr></tbody>
+  </table>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-head"><div class="card-icon">+</div><div><h2>Add a custom command</h2><p class="desc">It's added to the list above; press Save to keep it. Then add it in Nightbot with its Copy button.</p></div></div>
+  <div class="add">
+    <div class="field"><label class="field-label" for="newChat">Chat command</label><input type="text" id="newChat" placeholder="!stream"></div>
+    <div class="field"><label class="field-label" for="newType">Type (in the URL)</label><input type="text" id="newType" placeholder="stream"></div>
+    <div class="field"><label class="field-label" for="newGain">Max gain</label><input type="number" id="newGain" placeholder="150000" min="0" step="1"></div>
+    <div class="field"><label class="field-label" for="newReply">Reply</label><input type="text" id="newReply" placeholder="posted: {type}"></div>
+    <div><button id="addBtn">Add command</button></div>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-head"><div class="card-icon">&#8634;</div><div><h2>Other commands</h2><p class="desc">These don't give subs, so there's nothing to set. Copy them into Nightbot as they are.</p></div></div>
+  <div class="extra" id="extra"></div>
+</section>
+
 </div>
-<div id="addrNote"></div>
-<p class="hint">Every Nightbot command also needs your command key (<code>commandKey.json</code>); type the admin password and the Copy buttons put it in for you.</p>
 
-<h2>Post commands</h2>
-<label class="toggle"><input type="checkbox" id="advToggle"> Show website and cooldown settings</label>
-<div class="table-wrap">
-<table>
-  <thead><tr>
-    <th>On</th><th>Chat command</th><th>Type (in the URL)</th><th>Max gain</th><th class="adv-col">Website max</th><th class="adv-col">Website min</th><th class="adv-col">Cooldown (s)</th><th>Reply <span class="hint">({type}, {gain})</span></th><th></th><th>Nightbot</th><th></th>
-  </tr></thead>
-  <tbody id="rows"><tr><td colspan="11">Loading...</td></tr></tbody>
-</table>
-</div>
-
-<div class="bar">
+<div class="savebar">
   <button id="saveBtn">Save</button>
   <button class="grey" id="reloadBtn">Undo changes</button>
   <button class="grey" id="defaultsBtn">Add missing defaults back</button>
+  <div id="status"></div>
 </div>
-<div id="status"></div>
-
-<h2>Add a custom command</h2>
-<div class="add">
-  <div><label for="newChat">Chat command</label><input type="text" id="newChat" placeholder="!stream"></div>
-  <div><label for="newType">Type (in the URL)</label><input type="text" id="newType" placeholder="stream"></div>
-  <div><label for="newGain">Max gain</label><input type="number" id="newGain" placeholder="150000" min="0" step="1"></div>
-  <div><label for="newReply">Reply</label><input type="text" id="newReply" placeholder="posted: {type}"></div>
-  <div><button id="addBtn">Add</button></div>
-</div>
-<p class="hint">It's added to the list above; press Save to keep it. Then add it in Nightbot with the command from the Nightbot column.</p>
-
-<h2>Other commands</h2>
-<p>These don't give subs, so they have nothing to set here. Copy them into Nightbot as they are.</p>
-<div class="extra" id="extra"></div>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -121,10 +218,10 @@ function showAddress() {
     note.innerHTML = 'Using the address you typed.' + (tunnelUrl ? ' <button class="small grey" id="useTunnel">Use the tunnel address instead</button>' : '');
     if (tunnelUrl) $('useTunnel').onclick = () => { store.set('fyscServerUrl', ''); showAddress(); render(); renderExtra(); };
   } else if (tunnelUrl) {
-    note.innerHTML = '<b>&#9679; Live through your tunnel.</b> This address changes every time the tunnel restarts, so copy your Nightbot commands again after a restart.';
+    note.innerHTML = '<b>Live through your tunnel.</b> This address changes every time the tunnel restarts, so copy your Nightbot commands again after a restart.';
   } else if (isLocal(server())) {
     note.className = 'warn';
-    note.innerHTML = '<b>&#9679; Not reachable from the internet yet.</b> Nightbot can\'t reach this address. Start the server with <code>npm run live</code> to get a public address, or type your own domain here.';
+    note.innerHTML = '<b>Not reachable from the internet yet.</b> Nightbot can\'t reach this address. Start the server with <code>npm run live</code> to get a public address, or type your own domain here.';
   } else note.innerHTML = '';
 }
 $('serverUrl').addEventListener('change', () => showAddress());
