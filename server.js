@@ -4368,7 +4368,7 @@ function createFCChannel(cid) {
   var m = new Date();
   m.setMonth(getAndAddFromCurrMonth);
 
-  FCData[cid] = {"cid":cid,"isRecent":true,cimage:'https://static.vecteezy.com/system/resources/thumbnails/009/292/244/small/default-avatar-icon-of-social-media-user-vector.jpg',cname:'A New Channel!',"_ViewCount":0,"apiSubCount":0,"subscriberCountTemp":0,"oldAPISubCount":0,"estViewGain":0,"subscriberCount":0,"_duration": -1,"estSubGain":0, "estSubGainMin": 0, "expires": m.getTime()};
+  FCData[cid] = {"cid":cid,"isRecent":true,cimage:'/avatar/' + cid,cname:'A New Channel!',"_ViewCount":0,"apiSubCount":0,"subscriberCountTemp":0,"oldAPISubCount":0,"estViewGain":0,"subscriberCount":0,"_duration": -1,"estSubGain":0, "estSubGainMin": 0, "expires": m.getTime()};
   return true;
 }
 
@@ -5916,6 +5916,132 @@ app.post('/api/scene', jsonParser, function (req, res) {
 });
 
 
+// ---- Profile pictures: /avatar/<channel id> ---------------------------------------------------------
+// The pages ask for this when a channel's YouTube picture doesn't load. It answers with the first that works:
+//   1. avatars/custom/<channel id>.png (or .jpg/.webp/.gif) -- your own picture, never replaced
+//   2. avatars/<channel id>.<ext> -- the saved copy (the server saves every YouTube picture there)
+//   3. the channel's YouTube picture, fetched by the server (then saved)
+//   4. banner.yt (its "not found" placeholder is skipped), saved too
+//   5. the default picture: avatars/custom/default.png (or .jpg/.webp/.gif/.svg) if you made one,
+//      else a faceless grey person
+// FYSC_SAVE_AVATARS=0 turns off the saving in the background (the /avatar route still works).
+var AVATAR_DIR = path.join(__dirname, 'avatars');
+var AVATAR_CUSTOM_DIR = path.join(AVATAR_DIR, 'custom');
+try { fs.mkdirSync(AVATAR_CUSTOM_DIR, { recursive: true }); } catch (e) {}
+var AVATAR_TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml' };
+var AVATAR_DEFAULT_SVG =
+  "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'>" +
+  "<rect width='128' height='128' fill='#9aa0a6'/>" +
+  "<circle cx='64' cy='50' r='24' fill='#e8eaed'/>" +
+  "<path d='M18 128c3-28 22-44 46-44s43 16 46 44z' fill='#e8eaed'/></svg>";
+var avatarMiss = {};      // cid -> when the last full lookup found nothing (the default is sent for an hour)
+var avatarBusy = {};      // cid -> lookup in progress (one at a time per channel)
+
+function avatarCidOk(cid) { return /^UC[\w-]{22}$/.test(cid); }
+function findAvatarFile(dir, name, allowSvg) {
+  for (var ext in AVATAR_TYPES) {
+    if (ext === 'svg' && !allowSvg) continue;
+    var f = path.join(dir, name + '.' + ext);
+    if (fs.existsSync(f)) return f;
+  }
+  return null;
+}
+function sendAvatarFile(res, file, maxAge) {
+  res.setHeader('Cache-Control', 'public, max-age=' + maxAge);
+  res.type(AVATAR_TYPES[path.extname(file).slice(1).toLowerCase()] || 'application/octet-stream');
+  res.sendFile(file);
+}
+function sendDefaultAvatar(res) {
+  var own = findAvatarFile(AVATAR_CUSTOM_DIR, 'default', true);
+  if (own) return sendAvatarFile(res, own, 300);
+  res.setHeader('Cache-Control', 'public, max-age=300');
+  res.type('image/svg+xml').send(AVATAR_DEFAULT_SVG);
+}
+// YouTube serves any size from the same address (=sNNN); 240px is plenty for every page
+function avatarSizedUrl(url) { return /yt3\.(ggpht|googleusercontent)\.com/.test(url) ? url.replace(/=s\d+/, '=s240') : url; }
+function fetchAvatarImage(url) {
+  return axios.get(url, {
+    responseType: 'arraybuffer', timeout: 10000, maxContentLength: 1024 * 1024, maxRedirects: 3,
+    headers: { 'User-Agent': 'Mozilla/5.0 (FYSC avatar saver)' }, validateStatus: function (s) { return s === 200; }
+  }).then(function (r) {
+    if (String(r.headers['x-banner-status'] || '').toLowerCase() === 'not-found') return null;   // banner.yt's "Y" placeholder
+    var type = String(r.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+    var ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' }[type];
+    if (!ext || !r.data || r.data.byteLength < 100) return null;
+    return { ext: ext, data: Buffer.from(r.data) };
+  }).catch(function () { return null; });
+}
+function saveAvatarFile(cid, img) {
+  for (var ext in AVATAR_TYPES) if (ext !== img.ext) { try { fs.unlinkSync(path.join(AVATAR_DIR, cid + '.' + ext)); } catch (e) {} }
+  var f = path.join(AVATAR_DIR, cid + '.' + img.ext);
+  fs.writeFileSync(f + '.tmp', img.data);
+  fs.renameSync(f + '.tmp', f);
+  return f;
+}
+// Gets the channel's picture (YouTube first, then banner.yt unless onlyYouTube) and saves it.
+// Resolves to the saved file, or null.
+function downloadAvatar(cid, onlyYouTube) {
+  if (avatarBusy[cid]) return avatarBusy[cid];
+  var e = FCData[cid];
+  var yt = e && /^https?:\/\//.test(e.cimage || '') ? avatarSizedUrl(e.cimage) : null;
+  var p = (yt ? fetchAvatarImage(yt) : Promise.resolve(null))
+    .then(function (img) {
+      if (img || onlyYouTube) return img;
+      return fetchAvatarImage('https://www.banner.yt/' + cid + '/avatar');
+    })
+    .then(function (img) {
+      if (!img) { if (!onlyYouTube) avatarMiss[cid] = Date.now(); return null; }
+      delete avatarMiss[cid];
+      try { return saveAvatarFile(cid, img); }
+      catch (err) { console.log('[avatars] could not save ' + cid + ': ' + err.message); return null; }
+    })
+    .finally(function () { delete avatarBusy[cid]; });
+  avatarBusy[cid] = p;
+  return p;
+}
+
+app.get('/avatar/:cid', function (req, res) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  var cid = String(req.params.cid || '').replace(/\.(png|jpe?g|webp|gif|svg)$/i, '');
+  if (!avatarCidOk(cid)) return sendDefaultAvatar(res);          // also /avatar/default
+  var own = findAvatarFile(AVATAR_CUSTOM_DIR, cid, false);
+  if (own) return sendAvatarFile(res, own, 300);
+  var saved = findAvatarFile(AVATAR_DIR, cid, false);
+  if (saved) return sendAvatarFile(res, saved, 3600);
+  if (avatarMiss[cid] && Date.now() - avatarMiss[cid] < 60 * 60 * 1000) return sendDefaultAvatar(res);
+  downloadAvatar(cid, false).then(function (file) {
+    if (res.headersSent) return;
+    if (file) return sendAvatarFile(res, file, 3600);
+    sendDefaultAvatar(res);
+  });
+});
+
+// Saving in the background: one picture every 1.5s, only from YouTube (so a copy exists before YouTube fails).
+var avatarQueue = [], avatarQueued = {};
+function queueAvatarSave(cid) {
+  if (process.env.FYSC_SAVE_AVATARS === '0' || !avatarCidOk(cid) || avatarQueued[cid]) return;
+  avatarQueued[cid] = true;
+  avatarQueue.push(cid);
+}
+setInterval(function () {
+  var cid = avatarQueue.shift();
+  if (!cid) return;
+  delete avatarQueued[cid];
+  downloadAvatar(cid, true);
+}, 1500).unref();
+// channels with a YouTube picture but no saved copy yet: 30s after the start, then every 6 hours
+function queueMissingAvatars() {
+  var have = {};
+  try { fs.readdirSync(AVATAR_DIR).forEach(function (f) { have[f.replace(/\.[a-z]+$/i, '')] = true; }); } catch (e) {}
+  Object.keys(FCData).forEach(function (cid) {
+    var e = FCData[cid];
+    if (!have[cid] && e && /^https?:\/\//.test(e.cimage || '')) queueAvatarSave(cid);
+  });
+}
+setTimeout(queueMissingAvatars, 30 * 1000).unref();
+setInterval(queueMissingAvatars, 6 * 60 * 60 * 1000).unref();
+
+
 // Rejects unknown :type before the cooldown runs, so made-up types can't
 // bypass it or pile up entries in lastCommandUse.
 function requireKnownGainType(req, res, next) {
@@ -7422,7 +7548,9 @@ function highestMilestoneCrossed(oldCount, newCount) {
 // channels per API call instead of one call per channel.
 function applyYtChannelStats(e, item) {
     if (item.snippet != undefined) {
+        var oldCimage = e.cimage;
         e.cimage = item.snippet.thumbnails.high.url || "";
+        if (e.cimage && e.cimage !== oldCimage) queueAvatarSave(e.cid);
         e.cname = item.snippet.title || "";
         e.cUrl = item.snippet.customUrl || "";
         // Only a fraction of channels have this filled in (it's the

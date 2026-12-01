@@ -312,7 +312,7 @@
         const stage = parseInt(img.dataset.fallback || '0', 10);
         img.dataset.fallback = stage + 1;
         if (stage === 0) {
-          img.src = 'https://www.banner.yt/' + img.dataset.cid + '/avatar';
+          img.src = '/avatar/' + encodeURIComponent(img.dataset.cid || '');
         } else if (stage === 1) {
           // Show the default now rather than a broken icon while waiting, and
           // retry the original off-screen — only swap it in if it loads, and

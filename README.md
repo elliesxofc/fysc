@@ -106,6 +106,17 @@ A new download starts with **no channels** — they appear as your chat uses the
 
 Don't do this if you already have a `fakecounts_data.json` — it would replace your channels. To go back to empty, stop FYSC and delete `fakecounts_data.json`.
 
+## Profile pictures
+The pages show each channel's YouTube picture. If it doesn't load, they ask FYSC (`/avatar/<channel id>`), which answers with the first one that works:
+
+1. **Your own picture:** `avatars/custom/<channel id>.png` (or `.jpg`, `.webp`, `.gif`). FYSC never replaces these.
+2. **The saved copy:** `avatars/<channel id>.jpg`. FYSC saves every channel's YouTube picture there in the background (one every 1.5 seconds), and saves it again when a channel changes its picture.
+3. **YouTube**, fetched by FYSC itself (then saved).
+4. **banner.yt** (its "Y" picture for unknown channels is skipped), saved too.
+5. **The default picture:** a faceless grey person, or your own `avatars/custom/default.png` (or `.jpg`, `.webp`, `.gif`, `.svg`).
+
+The `avatars/` folder is made on the first start and stays on your PC (it's in `.gitignore`). Back it up with your data files if you want to keep the saved pictures. `FYSC_SAVE_AVATARS=0` turns off the saving in the background.
+
 # Optional settings
 • `alertConfig.json` — `{ "discordWebhookUrl": "..." }` posts crash alerts to a Discord channel.
 

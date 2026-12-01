@@ -2,7 +2,7 @@
   "UCexampleChannel00000001": {
     "cid": "UCexampleChannel00000001",
     "isRecent": true,
-    "cimage": "https://static.vecteezy.com/system/resources/thumbnails/009/292/244/small/default-avatar-icon-of-social-media-user-vector.jpg",
+    "cimage": "/avatar/UCexampleChannel00000001",
     "cname": "Example Gaming",
     "_ViewCount": 0,
     "apiSubCount": 0,
@@ -18,7 +18,7 @@
   "UCexampleChannel00000002": {
     "cid": "UCexampleChannel00000002",
     "isRecent": true,
-    "cimage": "https://static.vecteezy.com/system/resources/thumbnails/009/292/244/small/default-avatar-icon-of-social-media-user-vector.jpg",
+    "cimage": "/avatar/UCexampleChannel00000002",
     "cname": "Example Music",
     "_ViewCount": 0,
     "apiSubCount": 0,
@@ -34,7 +34,7 @@
   "UCexampleChannel00000003": {
     "cid": "UCexampleChannel00000003",
     "isRecent": true,
-    "cimage": "https://static.vecteezy.com/system/resources/thumbnails/009/292/244/small/default-avatar-icon-of-social-media-user-vector.jpg",
+    "cimage": "/avatar/UCexampleChannel00000003",
     "cname": "Example Vlogs",
     "_ViewCount": 0,
     "apiSubCount": 0,
@@ -50,7 +50,7 @@
   "UCexampleChannel00000004": {
     "cid": "UCexampleChannel00000004",
     "isRecent": true,
-    "cimage": "https://static.vecteezy.com/system/resources/thumbnails/009/292/244/small/default-avatar-icon-of-social-media-user-vector.jpg",
+    "cimage": "/avatar/UCexampleChannel00000004",
     "cname": "Example Animations",
     "_ViewCount": 0,
     "apiSubCount": 0,
@@ -66,7 +66,7 @@
   "UCexampleChannel00000005": {
     "cid": "UCexampleChannel00000005",
     "isRecent": true,
-    "cimage": "https://static.vecteezy.com/system/resources/thumbnails/009/292/244/small/default-avatar-icon-of-social-media-user-vector.jpg",
+    "cimage": "/avatar/UCexampleChannel00000005",
     "cname": "Example Shorts",
     "_ViewCount": 0,
     "apiSubCount": 0,
@@ -82,7 +82,7 @@
   "UCexampleChannel00000006": {
     "cid": "UCexampleChannel00000006",
     "isRecent": true,
-    "cimage": "https://static.vecteezy.com/system/resources/thumbnails/009/292/244/small/default-avatar-icon-of-social-media-user-vector.jpg",
+    "cimage": "/avatar/UCexampleChannel00000006",
     "cname": "Example Starter",
     "_ViewCount": 0,
     "apiSubCount": 0,
