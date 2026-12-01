@@ -5798,6 +5798,24 @@ app.get('/api/commands/key', function (req, res) {
   if (!hubAdminOk(req)) return res.status(401).json({ error: adminPassword() ? 'Wrong admin password.' : 'Set a password in admin_panel_secret.json first.' });
   res.json({ key: COMMAND_KEY || '' });
 });
+// Make a new random command key (commands.html "Make a new key", for when the old one leaked).
+// The old key stops working right away -- every Nightbot command has to be copied again. Admin only.
+app.post('/api/commands/key/new', function (req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  if (!hubAdminOk(req)) return res.status(401).json({ error: adminPassword() ? 'Wrong admin password.' : 'Set a password in admin_panel_secret.json first.' });
+  if (process.env.FYSC_COMMAND_KEY) return res.status(409).json({ error: 'The key comes from the FYSC_COMMAND_KEY setting -- change it there and restart.' });
+  var key = require('crypto').randomBytes(18).toString('base64url');
+  var tmp = COMMAND_KEY_FILE + '.tmp';
+  try {
+    fs.writeFileSync(tmp, JSON.stringify({ key: key }, null, 2));
+    fs.renameSync(tmp, COMMAND_KEY_FILE);
+  } catch (e) {
+    return res.status(500).json({ error: 'Could not save commandKey.json: ' + e.message });
+  }
+  COMMAND_KEY = key;
+  console.log('[commandKey] a new command key was made from commands.html -- the old one no longer works');
+  res.json({ key: key });
+});
 // Save the whole list from commands.html. Admin only.
 app.post('/api/commands', jsonParser, function (req, res) {
   if (!hubAdminOk(req)) return res.status(401).json({ error: adminPassword() ? 'Wrong admin password.' : 'Set a password in admin_panel_secret.json first.' });

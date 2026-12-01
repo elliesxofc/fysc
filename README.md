@@ -60,7 +60,7 @@ $(user) $(urlfetch https://YOUR-SERVER/post/$(userid)/video/?key=YOUR-COMMAND-KE
 
 • The amount comes from commands.html. Old commands that still end in a number (`/post/$(userid)/video/180000?key=...`) keep working, but the number is ignored.
 
-• The command key is made for you on the first start, in `commandKey.json`. It stops other people from calling your commands directly. Keep it out of chat; if it leaks, change it there (or set `FYSC_COMMAND_KEY`), restart, and update your Nightbot commands.
+• The command key is made for you on the first start, in `commandKey.json`. It stops other people from calling your commands directly. Keep it out of chat. If it leaks, press **Make a new key** in commands.html: the old key stops working right away (no restart), then copy your Nightbot commands again. (If you set the key with `FYSC_COMMAND_KEY` instead, change it there and restart.)
 
 • Nightbot can't reach `localhost`, so your server needs a public address — see **Going live** below.
 

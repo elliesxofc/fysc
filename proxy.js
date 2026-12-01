@@ -47,7 +47,7 @@ function ensureProxySecret() {
 // ---- which routes are admin-only, or blocked from the internet ----
 // Admin actions: allowed from this PC only (unless PROXY_ADMIN_FROM_INTERNET=1).
 const ADMIN_ANY = [
-  /^\/admin(\/|$)/, /^\/web\/admin(\/|$)/, /^\/api\/commands\/key$/,
+  /^\/admin(\/|$)/, /^\/web\/admin(\/|$)/, /^\/api\/commands\/key(\/new)?$/,
   /^\/removeChannel\//,   // (/refresh stays open: the !refresh Nightbot command uses it)
 ];
 const ADMIN_POST = [

@@ -45,6 +45,11 @@
   .connect .card-icon { color: #a5b4fc; background: #2a2650; }
 
   .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+  .key-row { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  .key-row p.hint { flex: 1; min-width: 260px; }
+  #keyNote { font-weight: 600; }
+  #keyNote.ok { color: var(--success); } #keyNote.err { color: #ff8f8f; }
+  button:disabled { opacity: .6; cursor: not-allowed; }
   .field { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 160px; }
   .field.grow { flex: 2; min-width: 260px; }
   label.field-label { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-dim); font-weight: 600; }
@@ -150,7 +155,11 @@
     </div>
   </div>
   <div id="addrNote"></div>
-  <p class="hint">Every Nightbot command also needs your command key (<code>commandKey.json</code>); once the admin password is in, the Copy buttons put it in for you.</p>
+  <div class="key-row">
+    <p class="hint">Every Nightbot command also needs your command key (<code>commandKey.json</code>, made for you on the first start); once the admin password is in, the Copy buttons put it in for you. If the key ever leaks (shown on stream, pasted in chat), make a new one: the old one stops working right away, then copy your Nightbot commands again.</p>
+    <button type="button" class="red" id="newKeyBtn">Make a new key</button>
+  </div>
+  <p class="hint" id="keyNote" hidden></p>
 </section>
 
 <section class="card">
@@ -247,6 +256,23 @@ async function loadKey() {
   } catch (e) {}
 }
 let keyTimer; $('adminPassword').addEventListener('input', () => { clearTimeout(keyTimer); keyTimer = setTimeout(loadKey, 500); });
+// "Make a new key": the server makes a random one and the old one stops working at once.
+function keyNote(text, ok) { const n = $('keyNote'); n.hidden = false; n.textContent = text; n.className = 'hint ' + (ok ? 'ok' : 'err'); }
+$('newKeyBtn').addEventListener('click', async () => {
+  const pw = $('adminPassword').value;
+  if (!pw) { keyNote('Type the admin password first.', false); $('adminPassword').focus(); return; }
+  if (!confirm('Make a new command key?\n\nThe old key stops working right away, so every Nightbot command stops until you copy it again from this page.')) return;
+  const btn = $('newKeyBtn'); btn.disabled = true;
+  try {
+    const r = await fetch('api/commands/key/new', { method: 'POST', headers: { 'X-Admin-Password': pw }, cache: 'no-store' });
+    const text = await r.text();
+    let d = {}; try { d = JSON.parse(text); } catch (e) {}
+    if (!r.ok) { keyNote('New key not made: ' + (d.error || text), false); return; }
+    commandKey = d.key || ''; renderExtra();
+    keyNote('New command key made. Copy your Nightbot commands again -- the old ones no longer work.', true);
+  } catch (e) { keyNote('New key not made: the server did not answer.', false); }
+  finally { btn.disabled = false; }
+});
 function status(text, ok) { const s = $('status'); s.textContent = text; s.className = ok === undefined ? '' : (ok ? 'ok' : 'err'); }
 function esc(s) { return String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch])); }
 
