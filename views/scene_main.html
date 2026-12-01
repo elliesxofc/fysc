@@ -24,6 +24,51 @@
       if (sceneReq.status === 200) SCENE = JSON.parse(sceneReq.responseText).settings || SCENE;
     } catch (e) {}
     if (SCENE.tabTitle) document.title = SCENE.tabTitle;
+    // Scene settings > Style: colours, shapes, hidden parts and custom CSS (the options of lcedit.com/top50's Styling tab).
+    (function applySceneStyle() {
+      var st = SCENE.style;
+      if (!st || typeof st !== 'object') return;
+      var root = document.documentElement.style, css = [];
+      function v(name, val) { if (val) root.setProperty(name, val); }
+      v('--page-bg', st.pageBg); v('--frame-bg', st.pageBg);
+      v('--card-name', st.textColor); v('--card-count', st.countColor);
+      v('--card-up', st.gainColor); v('--card-down', st.loseColor);
+      v('--rank-color', st.rankColor); v('--title', st.titleColor);
+      if (st.pageBg) css.push('html, body { background-color: ' + st.pageBg + ' !important; }');
+      if (st.bgVideoOpacity !== undefined) css.push('.frame-video { opacity: ' + (st.bgVideoOpacity / 100) + '; }');
+      if (st.bgImage) css.push('html, body { background-image: url("' + st.bgImage + '") !important; background-size: cover !important; background-position: center !important; }');
+      if (st.textColor) css.push('.chart-name { color: ' + st.textColor + '; }');
+      if (st.countColor) css.push('#frame .chart-card .odometer { color: ' + st.countColor + '; }');
+      if (st.cardBg) css.push('.chart-card { background: ' + st.cardBg + ' !important; }');
+      if (st.cardBorder) css.push('.chart-card { border-color: ' + st.cardBorder + ' !important; }');
+      if (st.cardBorderWidth !== undefined) css.push('.chart-card { border-width: ' + st.cardBorderWidth + 'px !important; }');
+      if (st.cardRadius !== undefined) css.push('.chart-card { border-radius: ' + Math.round(st.cardRadius * 0.415) + 'px !important; }');
+      if (st.avatarBorder) css.push('.chart-avatar { border: 2px solid ' + st.avatarBorder + ' !important; }');
+      if (st.imageRadius !== undefined) css.push('.chart-avatar { border-radius: ' + st.imageRadius + '% !important; }');
+      var al = { left: 'flex-start', center: 'center', right: 'flex-end' };
+      if (st.nameAlign) css.push('.chart-name-text { flex: 1; text-align: ' + st.nameAlign + '; }');
+      if (st.countAlign) css.push('.chart-info { align-items: ' + al[st.countAlign] + '; }');
+      if (st.countWeight) css.push('#frame .odometer { font-weight: ' + st.countWeight + ' !important; }');
+      var hideSel = { ranks: '.chart-rank-box', images: '.chart-avatar-wrap', names: '.chart-name-text', counts: '#frame .chart-card .odometer', gains: '.daily-gain', graphs: '.rank-graph' };
+      (st.hide || []).forEach(function (k) { if (hideSel[k]) css.push(hideSel[k] + ' { display: none !important; }'); });
+      if (st.customCss) css.push(st.customCss);
+      if (css.length) {
+        var styleEl = document.createElement('style');
+        styleEl.id = 'scene-style';
+        styleEl.textContent = css.join('\n');
+        document.head.appendChild(styleEl);
+        // This script runs before the page's own stylesheet: move the tag behind it once the page is parsed, so equal-strength rules (names, counts, video) win.
+        document.addEventListener('DOMContentLoaded', function () { document.head.appendChild(styleEl); });
+      }
+    })();
+    // Scene settings: the main font (everything that is Outfit by default).
+    if (SCENE.font && SCENE.font !== 'Outfit') {
+      var fontLink = document.createElement('link');
+      fontLink.rel = 'stylesheet';
+      fontLink.href = 'https://fonts.googleapis.com/css2?family=' + encodeURIComponent(SCENE.font).replace(/%20/g, '+') + ':wght@300;400;500;600;700&display=swap';
+      document.head.appendChild(fontLink);
+      document.documentElement.style.setProperty('--scene-font', "'" + SCENE.font + "'");
+    }
     // Theme: ?theme=dark (or ?theme=light) in the URL wins -- that's the
     // one to use for an OBS browser source. Otherwise the last choice made
     // with the D key. Runs before the body so the page never flashes the
@@ -190,7 +235,7 @@
       padding: 0;
       background: var(--page-bg);
       overflow: hidden;
-      font-family: 'Outfit', sans-serif;
+      font-family: var(--scene-font, 'Outfit'), sans-serif;
     }
     .frame {
       position: absolute;
@@ -774,7 +819,7 @@
       border-radius: 4px;
       background: #ffd34d;
       color: #1a1400;
-      font-family: 'Outfit', sans-serif;
+      font-family: var(--scene-font, 'Outfit'), sans-serif;
       font-size: 13px;
       font-weight: 700;
       line-height: 16px;
@@ -2063,7 +2108,7 @@
       align-items: center;
       gap: 10px;
       color: #ffffff;
-      font-family: 'Outfit', sans-serif;
+      font-family: var(--scene-font, 'Outfit'), sans-serif;
       font-size: 30px;
       font-weight: 700;
       text-align: center;
@@ -2611,7 +2656,7 @@
 <body>
   <div class="frame" id="frame">
     <!-- src is set by syncFrameVideo, only while the video is shown. -->
-    <video class="frame-video" id="frame-video" data-src="/themes/space_background.mp4" muted loop playsinline preload="none"></video>
+    <video class="frame-video" id="frame-video" muted loop playsinline preload="none"></video>
     <!-- Christmas look only (C key / ?christmas=on): snow behind the board
          and the string of lights along the top. Bulbs are added by
          buildXmasLights. -->
@@ -3107,7 +3152,25 @@
     const LOSS_THRESHOLD = -10;
     const lossStage = { threshold: LOSS_THRESHOLD, src: '/MDM-lilianaV-FYSC/red_streaks.gif', color: 'white' };
 
+    // Scene settings (admin.html, Growth effects): own start values, effects switched off, a difficulty factor.
+    (function applyEffectSettings() {
+      var ids = ["snow","normal","bar1","bar2","bar3","bar4","bar5","orange","darkred","yellow","red","green","blue","purple","aurora","white","rainbow","rainring","doublering","rainbowfire"];
+      if (ids.length !== fireStages.length) return;
+      var scale = Number(SCENE.effectScale) || 1, cfg = SCENE.effects || {};
+      fireStages.forEach(function (s, i) {
+        s.id = ids[i];
+        var o = cfg[s.id] || {};
+        if (s.id !== 'snow') s.threshold = Math.round((o.threshold != null ? o.threshold : s.threshold) * scale);
+        s.off = o.enabled === false;
+      });
+      if (fireStages[0].off) { delete fireStages[0].src; fireStages[0].none = true; }
+      var kept = fireStages.filter(function (s) { return !s.off || s.id === 'snow'; });
+      kept.sort(function (a, b) { return a.threshold - b.threshold; });
+      fireStages.length = 0;
+      kept.forEach(function (s) { fireStages.push(s); });
+    })();
     function getFireStage(rate) {
+      if (SCENE.effectsOn === false) return fireStages.find(function (s) { return s.none; }) || fireStages[0];
       if (rate <= LOSS_THRESHOLD) return lossStage;
       let chosen = fireStages[0];
       for (const stage of fireStages) {
@@ -4590,17 +4653,27 @@
     }
 
     function showLoading() {
+      // Customised in admin.html (Scene settings > Loading screen).
       const bg = $('<div class="loading-background"></div>');
-      const spinnerWrapper = $('<div class="pop-wrapper"></div>').append(
-        '<svg class="material-spinner" viewBox="0 0 50 50" width="150" height="150"><circle class="material-spinner-circle" cx="25" cy="25" r="20"></circle></svg>'
-      );
-      const watermarkWrapper = $('<div class="pop-wrapper"></div>').append(
-        '<img src="/themes/watermark.png" style="width: 200px; margin-top: 20px;">'
-      );
-      const box = $('<div id="loading-box"></div>').append(spinnerWrapper, watermarkWrapper);
+      if (typeof SCENE.loadingDim === 'number') bg.css({ backgroundColor: 'rgba(0, 0, 0, ' + (SCENE.loadingDim / 100) + ')', opacity: 1 });
+      const spinnerWrapper = $('<div class="pop-wrapper"></div>');
+      if (SCENE.loadingSpinner !== false) {
+        const svg = $('<svg class="material-spinner" viewBox="0 0 50 50" width="150" height="150"><circle class="material-spinner-circle" cx="25" cy="25" r="20"></circle></svg>');
+        if (SCENE.loadingColor) svg.find('circle').css({ stroke: SCENE.loadingColor, animation: 'material-dash 1.6s ease-in-out infinite' });
+        spinnerWrapper.append(svg);
+      }
+      const watermarkWrapper = $('<div class="pop-wrapper"></div>');
+      if (SCENE.loadingLogo !== false) {
+        const logo = $('<img style="width: 200px; margin-top: 20px;">');
+        logo.attr('src', SCENE.loadingLogoUrl || '/themes/watermark.png');
+        watermarkWrapper.append(logo);
+      }
+      const textWrapper = $('<div class="pop-wrapper"></div>');
+      if (SCENE.loadingText) textWrapper.append($('<div></div>').text(SCENE.loadingText).css({ color: '#fff', fontSize: '26px', fontWeight: 600, marginTop: '18px', textShadow: '0 2px 6px rgba(0,0,0,.6)' }));
+      const box = $('<div id="loading-box"></div>').append(spinnerWrapper, textWrapper, watermarkWrapper);
       $('#grid-wrap').append(bg, box);
       $(gridEl).addClass('is-loading');
-      loadingUi = { bg: bg, box: box, spinnerWrapper: spinnerWrapper, watermarkWrapper: watermarkWrapper };
+      loadingUi = { bg: bg, box: box, spinnerWrapper: spinnerWrapper, watermarkWrapper: watermarkWrapper, textWrapper: textWrapper };
     }
 
     // Fades the top 50 in one card at a time, 50ms apart, in rank order,
@@ -4648,19 +4721,24 @@
       });
       ui.watermarkWrapper.addClass('pop-out');
       ui.spinnerWrapper.addClass('pop-out');
+      ui.textWrapper.addClass('pop-out');
 
       setTimeout(function () {
         ui.watermarkWrapper.remove();
         ui.spinnerWrapper.remove();
+        ui.textWrapper.remove();
+        const doneText = SCENE.loadingDoneText === undefined ? 'Loaded successfully.' : SCENE.loadingDoneText;
+        if (!doneText) { ui.box.remove(); return; }
         const successText = $(
           '<div class="success-text">' +
             '<svg class="success-checkmark" viewBox="0 0 52 52">' +
               '<circle class="success-checkmark-circle" cx="26" cy="26" r="25" fill="none"/>' +
               '<path class="success-checkmark-check" fill="none" d="M14.1 27.2l7.1 7.2 16.7-16.8"/>' +
             '</svg>' +
-            '<div>Loaded successfully.</div>' +
+            '<div class="success-label"></div>' +
           '</div>'
         );
+        successText.find('.success-label').text(doneText);
         ui.box.append(successText);
         setTimeout(function () {
           successText.addClass('fade-out');
@@ -5267,6 +5345,12 @@
         host.textContent = SCENE.host; host.setAttribute('data-text', SCENE.host);
       } else tags[2].remove();
     })();
+    // Scene settings: stream stats / stream PC can be switched off (a line is hidden, nothing else moves).
+    (function applySceneWidgets() {
+      var lines = document.querySelectorAll('.live-widgets .live-line');
+      if (SCENE.showStreamStats === false && lines[0]) lines[0].style.display = 'none';
+      if (SCENE.showStreamPc === false && lines[1]) lines[1].style.display = 'none';
+    })();
     const TITLE_TAG_MS = (Number(SCENE.tagSeconds) || 10) * 1000;
     // How long "tnstats" keeps its blue and white gradient once the host
     // line shows (see .tag-host).
@@ -5342,7 +5426,8 @@
     // auto-starts every .odometer in the page at load (at 0), and a later
     // new Odometer() on the same element just returns that one, ignoring
     // the value -- so the chips sat at 0. Odometer adds .odometer itself.
-    const STREAM_ID = 'XRytlSxnuhY';
+    // Scene settings can set the stream (video) ID; empty keeps this one.
+    const STREAM_ID = SCENE.streamId || 'XRytlSxnuhY';
     const streamOdos = {};
     function setStreamStat(key, value) {
       const stat = streamOdos[key];
@@ -5758,7 +5843,10 @@
     function frameVideoOff() {
       return perfMode || document.documentElement.getAttribute('data-theme') === 'dark';
     }
+    // The background video is optional: it only exists when an address is set in Scene settings > Style.
+    const frameVideoSrc = (SCENE.style && SCENE.style.bgVideo) || '';
     function syncFrameVideo() {
+      if (!frameVideoSrc) { frameVideo.style.display = 'none'; return; }
       const off = frameVideoOff();
       frameVideo.style.visibility = perfMode ? 'hidden' : '';
       clearTimeout(frameVideoUnloadTimer);
@@ -5771,7 +5859,7 @@
           frameVideo.load(); // drops the decoder and buffered data
         }, perfMode ? 0 : FRAME_VIDEO_UNLOAD_MS);
       } else {
-        if (!frameVideo.getAttribute('src')) frameVideo.src = frameVideo.dataset.src;
+        if (!frameVideo.getAttribute('src')) frameVideo.src = frameVideoSrc;
         frameVideo.play().catch(() => {});
       }
     }

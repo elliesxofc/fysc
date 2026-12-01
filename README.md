@@ -4,9 +4,9 @@ This is a open-sourced project for HEXZD FYSC, this can be used for everyone to 
 # How to run FYSC?
 • Download the newest release: **https://github.com/elliesxofc/fysc/releases/latest** → **Source code (zip)** under Assets, then extract it with WinRAR or 7Zip.
 
-• **Windows: double-click `setup.bat`** in the extracted folder. It installs Node.js if it's missing, installs the node modules, offers to install cloudflared, and can start FYSC for you. (Other systems: open a terminal in the folder and run `npm run setup`, or just `npm i`.) You don't need Python or Visual Studio — the two old TikTok packages that need them are optional, and FYSC runs fine without them.
+• **Windows: double-click `setup.bat`** in the extracted folder. It gets everything by itself — Node.js (if you don't have it), the node modules and cloudflared — into a `runtime` folder next to it, so there is nothing to install by hand and no admin rights are needed. Then it can start FYSC for you. (Delete the `runtime` folder to remove what it downloaded.) (Other systems: open a terminal in the folder and run `npm run setup`, or just `npm i`.) You don't need Python or Visual Studio — the two old TikTok packages that need them are optional, and FYSC runs fine without them.
 
-• Later starts: open a terminal in the folder and run `npm run live` to start FYSC **and** put it on the internet (needs cloudflared, see below), or `npm start` to run it only on your PC. The first start creates your own data and settings files (they are not part of the repo, see below).
+• Later starts on Windows: double-click **`start.bat`** (starts FYSC and puts it on the internet). On other systems, or if you like terminals: run `npm run live` to start FYSC **and** put it on the internet (needs cloudflared, see below), or `npm start` to run it only on your PC. The first start creates your own data and settings files (they are not part of the repo, see below).
 
 • Open http://localhost:3333 — the port is 3333. To use another one, start it with the `PORT` environment variable (for example `PORT=5555 npm start`, or on Windows PowerShell `$env:PORT=5555; npm start`).
 
@@ -25,6 +25,8 @@ If you don't understand from how it works, I have a tutorial video for you.
 
 # Scene settings (scene_main.html)
 No code needed: open **admin.html**, scroll to **Scene settings**, change what you like and press **Save**. Then refresh the scene (in OBS: the browser source's **Refresh** button).
+
+What you can change there: the title and the lines under it, **Show/Hide for the stream stats and the stream PC numbers** (with your own **stream ID** for them and the chat), the **main font**, the **Style** (colours, card roundness and borders, name and count alignment, hide ranks/pictures/names/counts/growth/little charts, a background picture, an optional looping **background video** (none is included; give it the address of your own .mp4 or .webm), and a **Custom CSS** box for anything else), the **loading screen** (text, spinner on/off and colour, logo on/off and picture, background darkness, the "done" text), the **growth effects** (the snow, bars and fires on a channel's number: turn them all off, make them easier or harder with one number, or change where each one starts and switch single fires off) and the Christmas look.
 
 • **Title** — the big title (bold part and the rest) and the browser tab name.
 
@@ -67,10 +69,7 @@ $(user) $(urlfetch https://YOUR-SERVER/post/$(userid)/video/?key=YOUR-COMMAND-KE
 # Going live (cloudflared)
 Nightbot, and anyone watching your stream pages from another PC, can only reach your server through a public address. FYSC uses a free Cloudflare **quick tunnel** for that — no account or domain needed.
 
-1. Install cloudflared once:
-   • Windows: `winget install --id Cloudflare.cloudflared`
-   • macOS: `brew install cloudflared`
-   • Linux: https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/
+1. cloudflared installs itself: `setup.bat` (or the first `npm run live`) downloads the official build into the `runtime` folder. Nothing to do. (If you'd rather install it yourself: `winget install --id Cloudflare.cloudflared`, `brew install cloudflared`, or https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/ — FYSC uses that one if it finds it.)
 2. Run `npm run live`. It starts the server, the built-in proxy and the tunnel, and prints your address, like `https://something-random.trycloudflare.com`.
 3. Open **commands.html** — it fills in the tunnel address by itself, so the Copy buttons give you the right Nightbot commands.
 
@@ -128,6 +127,6 @@ The `avatars/` folder is made on the first start and stays on your PC (it's in `
 • Discord bot: set `DISCORD_BOT_TOKEN` (your bot's token) and `FYSC_SERVER_URL` (default `http://127.0.0.1:3333`), then `npm run bot`. Never put a token in a file you commit.
 
 # [IMPORTANT] REQUIRED FILES NEEDED
-• Node.js v18.2.0 or above
+• Node.js v18.2.0 or above (`setup.bat` downloads it for you on Windows if it's missing)
 
 • Fonts: Roboto, Arimo, Gotham (or Montserrat)

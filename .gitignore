@@ -53,3 +53,6 @@ Thumbs.db
 .DS_Store
 tunnel.json
 avatars/
+
+# Node.js and cloudflared that FYSC downloads by itself (setup.bat / start.bat / tunnel.js)
+runtime/

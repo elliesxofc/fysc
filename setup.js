@@ -4,7 +4,7 @@
 //
 //   1. Node.js 18 or newer
 //   2. the node modules (npm install) -- no Python or Visual Studio needed
-//   3. cloudflared (only needed for "npm run live")
+//   3. cloudflared (only needed for "npm run live") -- downloaded by itself into the runtime folder
 //   4. example channels (optional, only if you have no channel data yet)
 //   5. start FYSC
 'use strict';
@@ -61,17 +61,16 @@ function ask(q) {
 
   // 3) cloudflared
   step('3. cloudflared (puts FYSC on the internet for Nightbot -- "npm run live")');
-  if (has('cloudflared')) ok('cloudflared is installed');
-  else if (WIN && has('winget', ['--version'])) {
-    const a = await ask('  cloudflared is not installed. Install it now with winget? [Y/n] ');
-    if (a === '' || a.startsWith('y')) {
-      run('winget', ['install', '-e', '--id', 'Cloudflare.cloudflared', '--accept-source-agreements', '--accept-package-agreements']);
-      if (has('cloudflared')) ok('cloudflared is installed');
-      else warn('cloudflared was installed -- close this window and open a new one so it can be found.');
-    } else warn('skipped. "npm start" works without it (only on this PC).');
-  } else {
-    warn('cloudflared is not installed. Get it here (only needed for "npm run live"):');
-    warn(process.platform === 'darwin' ? 'brew install cloudflared' : 'https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/');
+  if (has('cloudflared')) ok('cloudflared is already installed on this PC');
+  else {
+    // FYSC gets it by itself (official Cloudflare download into the "runtime" folder) -- nothing to install by hand
+    const cf = await require('./runtime').ensureCloudflared(m => console.log('  ' + m));
+    if (cf) ok('cloudflared is ready (runtime folder)');
+    else {
+      warn('cloudflared could not be downloaded. "npm start" works without it (only on this PC).');
+      warn('To go live later: check your internet connection and run setup again, or install it by hand:');
+      warn(WIN ? 'winget install --id Cloudflare.cloudflared' : process.platform === 'darwin' ? 'brew install cloudflared' : 'https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/');
+    }
   }
 
   // 4) example channels (only when there is no channel data yet -- never overwrites yours)

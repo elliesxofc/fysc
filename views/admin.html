@@ -97,7 +97,21 @@
   .scene-preview .pv-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   .scene-preview .pv-tags span { font-size: 11px; font-weight: 600; background: var(--surface-2); border: 1px solid var(--border); border-radius: 5px; padding: 3px 8px; color: var(--text-dim); }
   .scene-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+  .color-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .color-row input[type=color] { width: 46px; height: 34px; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: transparent; }
+  .fx-wrap { overflow-x: auto; margin-top: 8px; }
+  .fx-table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  .fx-table th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-dim); padding: 6px 8px; }
+  .fx-table td { padding: 5px 8px; border-top: 1px solid var(--border); vertical-align: middle; }
+  .fx-table img { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; background: #0d0f14; display: block; }
+  .fx-table .fx-bar { width: 44px; height: 10px; border-radius: 5px; background: var(--surface-2); border: 1px solid var(--border); }
+  .fx-table input[type=number] { width: 150px; }
+  .fx-table tr.off td { opacity: .45; }
   .scene-actions .btn { margin-top: 0; }
+  .field.wide { grid-column: 1 / -1; }
+  .field textarea { width: 100%; min-height: 120px; resize: vertical; box-sizing: border-box; padding: 10px 12px; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
+  .field textarea::placeholder { color: var(--text-dim); opacity: .6; }
+  .hide-row { display: flex; flex-wrap: wrap; gap: 8px 18px; }
   button.btn.ghost { background: transparent; border: 1px solid var(--border); color: var(--text-dim); }
   button.btn.ghost:hover { background: var(--surface-2); color: var(--text); }
   @media (max-width: 640px) { body { padding: 24px 14px 60px; } }
@@ -216,6 +230,81 @@
     <div class="field"><label class="field-label" for="sc-host">Hosted by</label><input type="text" id="sc-host" maxlength="60" placeholder="your name"></div>
     <div class="field"><label class="field-label" for="sc-tagSeconds">Seconds per line</label><input type="number" id="sc-tagSeconds" min="3" max="120" step="1"></div>
   </div>
+
+  <div class="scene-group">Stats in the header <span class="hint">(switch them off if you don't want them on the scene)</span></div>
+  <div class="scene-grid">
+    <div class="field">
+      <label class="field-label">Stream stats <span class="hint">(viewers, likes, views)</span></label>
+      <div class="seg" id="sc-showStreamStats">
+        <button type="button" data-v="1">Show</button>
+        <button type="button" data-v="0">Hide</button>
+      </div>
+    </div>
+    <div class="field">
+      <label class="field-label">Stream PC <span class="hint">(CPU and RAM)</span></label>
+      <div class="seg" id="sc-showStreamPc">
+        <button type="button" data-v="1">Show</button>
+        <button type="button" data-v="0">Hide</button>
+      </div>
+    </div>
+    <div class="field" id="sc-streamIdField">
+      <label class="field-label" for="sc-streamId">Stream ID <span class="hint">(for the stream stats and the chat)</span></label>
+      <input type="text" id="sc-streamId" maxlength="120" placeholder="video ID or youtube link">
+    </div>
+  </div>
+
+  <div class="scene-group">Font</div>
+  <div class="scene-grid">
+    <div class="field"><label class="field-label" for="sc-font">Main font <span class="hint">(title, numbers, names)</span></label><select id="sc-font"><option value="Outfit">Outfit (default)</option><option value="Inter">Inter</option><option value="Roboto">Roboto</option><option value="Montserrat">Montserrat</option><option value="Poppins">Poppins</option><option value="Nunito">Nunito</option><option value="Open Sans">Open Sans</option><option value="Lato">Lato</option><option value="Rubik">Rubik</option><option value="Space Grotesk">Space Grotesk</option><option value="Oswald">Oswald</option></select></div>
+  </div>
+
+  <div class="scene-group">Style <span class="hint">(colours, shapes and what to hide on the chart)</span></div>
+  <p class="hint">Leave a colour unticked or a box empty to keep the normal look. Changes show after you save and refresh the scene.</p>
+  <div class="scene-grid" id="styleGrid"></div>
+  <div class="scene-grid">
+    <div class="field wide"><label class="field-label">Hide parts of the cards</label><div class="hide-row" id="styleHide"></div></div>
+    <div class="field wide"><label class="field-label" for="st-bgImage">Background picture <span class="hint">(address of an image; empty = none)</span></label><input type="text" id="st-bgImage" maxlength="300" placeholder="https://... or /themes/mybackground.png"></div>
+    <div class="field wide"><label class="field-label" for="st-bgVideo">Background video <span class="hint">(address of a looping .mp4 or .webm; empty = no video)</span></label><input type="text" id="st-bgVideo" maxlength="300" placeholder="https://... or /themes/myvideo.mp4"></div>
+    <div class="field wide"><label class="field-label" for="st-customCss">Custom CSS <span class="hint">(for anything else: change any part of the page)</span></label><textarea id="st-customCss" maxlength="20000" spellcheck="false" placeholder=".chart-card { box-shadow: 0 0 12px gold; }"></textarea></div>
+  </div>
+  <div class="scene-actions"><button class="btn ghost" type="button" id="styleReset">Reset the style to normal</button></div>
+
+  <div class="scene-group">Loading screen <span class="hint">(shown while the top 50 loads or refreshes)</span></div>
+  <div class="scene-grid">
+    <div class="field"><label class="field-label" for="sc-loadingText">Text under the spinner</label><input type="text" id="sc-loadingText" maxlength="80" placeholder="e.g. Loading the chart... (empty = none)"></div>
+    <div class="field"><label class="field-label" for="sc-loadingDoneText">Text when it is done</label><input type="text" id="sc-loadingDoneText" maxlength="80" placeholder="empty = show nothing"></div>
+    <div class="field"><label class="field-label">Spinner</label>
+        <div class="seg" id="sc-loadingSpinner">
+          <button type="button" data-v="1">Show</button>
+          <button type="button" data-v="0">Hide</button>
+        </div>
+    </div>
+    <div class="field"><label class="field-label" for="sc-loadingColor">Spinner colour</label>
+      <div class="color-row"><input type="color" id="sc-loadingColor" value="#ff2fb0"><label class="switch"><input type="checkbox" id="sc-loadingColorOn"> Use this colour (off = the pink and purple default)</label></div>
+    </div>
+    <div class="field"><label class="field-label">Logo</label>
+        <div class="seg" id="sc-loadingLogo">
+          <button type="button" data-v="1">Show</button>
+          <button type="button" data-v="0">Hide</button>
+        </div>
+    </div>
+    <div class="field"><label class="field-label" for="sc-loadingLogoUrl">Logo picture address <span class="hint">(empty = the default logo)</span></label><input type="text" id="sc-loadingLogoUrl" maxlength="300" placeholder="https://... or /themes/watermark.png"></div>
+    <div class="field"><label class="field-label" for="sc-loadingDim">Background darkness: <b id="sc-loadingDimVal"></b>%</label><input type="range" id="sc-loadingDim" min="0" max="100" step="1"></div>
+  </div>
+
+  <div class="scene-group">Growth effects <span class="hint">(the fire, bars and snow on a channel's number when it grows fast)</span></div>
+  <p class="hint">A channel gets an effect when it grows at least this many subscribers <b>per day</b>. A higher number means the channel has to grow faster to get it.</p>
+  <div class="scene-grid">
+    <div class="field"><label class="field-label">Effects</label>
+        <div class="seg" id="sc-effectsOn">
+          <button type="button" data-v="1">On</button>
+          <button type="button" data-v="0">Off</button>
+        </div>
+    </div>
+    <div class="field"><label class="field-label" for="sc-effectScale">Difficulty <span class="hint">(1 = normal, 0.5 = twice as easy, 2 = twice as hard)</span></label><input type="number" id="sc-effectScale" min="0.05" max="20" step="0.05"></div>
+  </div>
+  <div class="fx-wrap"><table class="fx-table"><thead><tr><th>Look</th><th>Name</th><th>Starts at (subs per day)</th><th>On</th></tr></thead><tbody id="fxRows"></tbody></table></div>
+  <div class="scene-actions"><button class="btn ghost" type="button" id="fxReset">Reset the effects to normal</button></div>
 
   <div class="scene-group">Christmas look <span class="hint">(snow and lights)</span></div>
   <div class="scene-grid">
@@ -383,11 +472,108 @@
     document.querySelectorAll('.xmas-date').forEach(el => el.style.opacity = v === 'auto' ? '1' : '.45');
   }
   document.querySelectorAll('#sc-christmas button').forEach(b => b.addEventListener('click', () => setChristmasMode(b.dataset.v)));
+  const showState = { showStreamStats: true, showStreamPc: true, loadingSpinner: true, loadingLogo: true, effectsOn: true };
+  let effectList = [];
+  function setShow(k, v) {
+    showState[k] = !!v;
+    if (typeof syncStreamId === 'function') syncStreamId();
+    document.querySelectorAll('#sc-' + k + ' button').forEach(b => b.classList.toggle('on', (b.dataset.v === '1') === !!v));
+  }
+  Object.keys(showState).forEach(k => document.querySelectorAll('#sc-' + k + ' button').forEach(b => b.addEventListener('click', () => setShow(k, b.dataset.v === '1'))));
+  // the stream ID only matters while the stream stats are shown
+  function syncStreamId() {
+    $id('sc-streamIdField').style.opacity = showState.showStreamStats ? '1' : '.45';
+    $id('sc-streamId').disabled = !showState.showStreamStats;
+  }
+  // Growth effects table: one row per effect (look, name, start value, on/off).
+  function renderEffects(saved) {
+    const body = $id('fxRows'); body.innerHTML = '';
+    effectList.forEach(e => {
+      const sv = saved[e.id] || {};
+      const tr = document.createElement('tr'); tr.dataset.id = e.id;
+      const look = e.img ? '<img src="' + e.img + '" alt="">' : '<div class="fx-bar"></div>';
+      const fixed = e.id === 'snow';
+      tr.innerHTML = '<td>' + look + '</td><td></td><td><input type="number" min="0" step="1"' + (fixed ? ' disabled' : '') + '></td><td><input type="checkbox"' + (e.canOff ? '' : ' disabled') + '></td>';
+      tr.children[1].textContent = e.name + (fixed ? ' - everything below the next effect' : '');
+      tr.querySelector('input[type=number]').value = fixed ? 0 : (sv.threshold !== undefined ? sv.threshold : e.threshold);
+      tr.querySelector('input[type=checkbox]').checked = sv.enabled !== false;
+      tr.className = sv.enabled === false ? 'off' : '';
+      body.appendChild(tr);
+    });
+  }
+  $id('fxRows').addEventListener('change', ev => { const tr = ev.target.closest('tr'); if (tr && ev.target.type === 'checkbox') tr.classList.toggle('off', !ev.target.checked); });
+  $id('fxReset').addEventListener('click', () => { renderEffects({}); $id('sc-effectScale').value = 1; ok('Effects reset', 'Press Save to keep it.'); });
+  $id('sc-loadingDim').addEventListener('input', () => { $id('sc-loadingDimVal').textContent = $id('sc-loadingDim').value; });
+  // ---- Style (modelled on lcedit.com/top50's Styling and Design tabs) ----
+  const ST_COLORS = [['pageBg', 'Background colour', '#000000'], ['cardBg', 'Card background', '#222222'], ['cardBorder', 'Card border colour', '#ffffff'], ['avatarBorder', 'Picture border colour', '#ffffff'],
+    ['textColor', 'Name text colour', '#ffffff'], ['countColor', 'Count colour', '#ffffff'], ['rankColor', 'Rank number colour', '#eaeaea'], ['titleColor', 'Title colour', '#ffffff'],
+    ['gainColor', 'Count gain colour', '#4ff09a'], ['loseColor', 'Count lose colour', '#ff8a8a']];
+  const ST_NUMS = [['cardRadius', 'Card roundness (0-100)', 0, 100], ['imageRadius', 'Picture roundness (0-50 %)', 0, 50], ['cardBorderWidth', 'Card border width (0-10 px)', 0, 10], ['bgVideoOpacity', 'Background video brightness (0-100 %)', 0, 100]];
+  const ST_SELECTS = [['nameAlign', 'Name alignment', [['', 'Normal'], ['left', 'Left'], ['center', 'Center'], ['right', 'Right']]],
+    ['countAlign', 'Count alignment', [['', 'Normal'], ['left', 'Left'], ['center', 'Center'], ['right', 'Right']]],
+    ['countWeight', 'Count font weight', [['', 'Normal'], ['300', 'Light'], ['400', 'Regular'], ['500', 'Medium'], ['600', 'Semibold'], ['700', 'Bold'], ['800', 'Extra Bold'], ['900', 'Black']]]];
+  const ST_HIDE = [['ranks', 'Rank numbers'], ['images', 'Pictures'], ['names', 'Names'], ['counts', 'Counts'], ['gains', 'Growth per day'], ['graphs', 'Little charts']];
+  (function buildStyle() {
+    const grid = $id('styleGrid'); let h = '';
+    ST_COLORS.forEach(c => { h += '<div class="field"><label class="field-label">' + c[1] + '</label><div class="color-row"><input type="color" id="st-' + c[0] + '" value="' + c[2] + '"><label class="switch"><input type="checkbox" id="st-' + c[0] + '-on"> Use this colour</label></div></div>'; });
+    ST_NUMS.forEach(n => { h += '<div class="field"><label class="field-label" for="st-' + n[0] + '">' + n[1] + '</label><input type="number" id="st-' + n[0] + '" min="' + n[2] + '" max="' + n[3] + '" step="1" placeholder="normal"></div>'; });
+    ST_SELECTS.forEach(s => { h += '<div class="field"><label class="field-label" for="st-' + s[0] + '">' + s[1] + '</label><select id="st-' + s[0] + '">' + s[2].map(o => '<option value="' + o[0] + '">' + o[1] + '</option>').join('') + '</select></div>'; });
+    grid.innerHTML = h;
+    $id('styleHide').innerHTML = ST_HIDE.map(x => '<label class="switch"><input type="checkbox" id="st-hide-' + x[0] + '"> ' + x[1] + '</label>').join('');
+  })();
+  function readStyle() {
+    const st = {};
+    ST_COLORS.forEach(c => { if ($id('st-' + c[0] + '-on').checked) st[c[0]] = $id('st-' + c[0]).value; });
+    ST_NUMS.forEach(n => { const v = $id('st-' + n[0]).value; if (v !== '') st[n[0]] = Number(v); });
+    ST_SELECTS.forEach(s => { const v = $id('st-' + s[0]).value; if (v) st[s[0]] = v; });
+    const hide = ST_HIDE.filter(x => $id('st-hide-' + x[0]).checked).map(x => x[0]); if (hide.length) st.hide = hide;
+    if ($id('st-bgImage').value.trim()) st.bgImage = $id('st-bgImage').value.trim();
+    if ($id('st-bgVideo').value.trim()) st.bgVideo = $id('st-bgVideo').value.trim();
+    if ($id('st-customCss').value.trim()) st.customCss = $id('st-customCss').value;
+    return st;
+  }
+  function fillStyle(st) {
+    st = st || {};
+    ST_COLORS.forEach(c => { $id('st-' + c[0] + '-on').checked = !!st[c[0]]; $id('st-' + c[0]).value = st[c[0]] || c[2]; });
+    ST_NUMS.forEach(n => { $id('st-' + n[0]).value = st[n[0]] === undefined ? '' : st[n[0]]; });
+    ST_SELECTS.forEach(s => { $id('st-' + s[0]).value = st[s[0]] || ''; });
+    ST_HIDE.forEach(x => { $id('st-hide-' + x[0]).checked = (st.hide || []).indexOf(x[0]) >= 0; });
+    $id('st-bgImage').value = st.bgImage || '';
+    $id('st-bgVideo').value = st.bgVideo || '';
+    $id('st-customCss').value = st.customCss || '';
+  }
+  $id('styleReset').addEventListener('click', () => { fillStyle({}); ok('Style reset', 'Press Save to keep it.'); });
+  // picking a colour ticks its "use" box
+  $id('styleGrid').addEventListener('input', ev => { const m = /^st-(.+)$/.exec(ev.target.id || ''); if (m && ev.target.type === 'color') $id('st-' + m[1] + '-on').checked = true; });
   function readScene() {
     const s = {};
     SCENE_TEXT.forEach(k => s[k] = $id('sc-' + k).value);
     s.tagSeconds = Number($id('sc-tagSeconds').value);
     s.christmas = christmasMode;
+    s.streamId = $id('sc-streamId').value;
+    s.font = $id('sc-font').value;
+    s.showStreamStats = showState.showStreamStats;
+    s.showStreamPc = showState.showStreamPc;
+    s.loadingText = $id('sc-loadingText').value;
+    s.loadingDoneText = $id('sc-loadingDoneText').value;
+    s.loadingSpinner = showState.loadingSpinner;
+    s.loadingLogo = showState.loadingLogo;
+    s.loadingColor = $id('sc-loadingColorOn').checked ? $id('sc-loadingColor').value : '';
+    s.loadingLogoUrl = $id('sc-loadingLogoUrl').value;
+    s.loadingDim = Number($id('sc-loadingDim').value);
+    s.effectsOn = showState.effectsOn;
+    s.style = readStyle();
+    s.effectScale = Number($id('sc-effectScale').value) || 1;
+    s.effects = {};
+    document.querySelectorAll('#fxRows tr').forEach(tr => {
+      const e = effectList.find(x => x.id === tr.dataset.id); if (!e) return;
+      const item = {};
+      const th = tr.querySelector('input[type=number]');
+      if (th && !th.disabled && th.value !== '' && Number(th.value) !== e.threshold) item.threshold = Number(th.value);
+      const on = tr.querySelector('input[type=checkbox]');
+      if (on && !on.disabled && !on.checked) item.enabled = false;
+      if (Object.keys(item).length) s.effects[e.id] = item;
+    });
     s.christmasStart = startDate.get();
     s.christmasEnd = endDate.get();
     return s;
@@ -396,6 +582,24 @@
     SCENE_TEXT.forEach(k => $id('sc-' + k).value = s[k] || '');
     $id('sc-tagSeconds').value = s.tagSeconds;
     setChristmasMode(s.christmas);
+    $id('sc-streamId').value = s.streamId || '';
+    $id('sc-font').value = s.font || 'Outfit';
+    syncStreamId();
+    setShow('showStreamStats', s.showStreamStats !== false);
+    setShow('showStreamPc', s.showStreamPc !== false);
+    $id('sc-loadingText').value = s.loadingText || '';
+    $id('sc-loadingDoneText').value = s.loadingDoneText === undefined ? 'Loaded successfully.' : s.loadingDoneText;
+    setShow('loadingSpinner', s.loadingSpinner !== false);
+    setShow('loadingLogo', s.loadingLogo !== false);
+    $id('sc-loadingColorOn').checked = !!s.loadingColor;
+    if (s.loadingColor) $id('sc-loadingColor').value = s.loadingColor;
+    $id('sc-loadingLogoUrl').value = s.loadingLogoUrl || '';
+    $id('sc-loadingDim').value = s.loadingDim === undefined ? 51 : s.loadingDim;
+    $id('sc-loadingDimVal').textContent = $id('sc-loadingDim').value;
+    setShow('effectsOn', s.effectsOn !== false);
+    fillStyle(s.style);
+    $id('sc-effectScale').value = s.effectScale || 1;
+    renderEffects(s.effects || {});
     startDate.set(s.christmasStart);
     endDate.set(s.christmasEnd);
     previewScene();
@@ -417,7 +621,7 @@
   });
   fetch('api/scene', { cache: 'no-store' })
     .then(r => r.json())
-    .then(d => { sceneDefaults = d.defaults; fillScene(d.settings); })
+    .then(d => { sceneDefaults = d.defaults; effectList = d.effectList || []; fillScene(d.settings); })
     .catch(() => fail('Scene settings', 'Could not load them from the server.'));
 
   // Runs an action with a spinner on its button.

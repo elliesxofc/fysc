@@ -12,7 +12,8 @@
 // tunnel starts, so after a restart copy your Nightbot commands again from commands.html (it
 // picks up the new address by itself). No Cloudflare account needed.
 //
-// Needs cloudflared:  Windows: winget install --id Cloudflare.cloudflared
+// cloudflared is downloaded by itself into the runtime folder the first time (see runtime.js).
+// If you'd rather install it yourself:  Windows: winget install --id Cloudflare.cloudflared
 //                     macOS:   brew install cloudflared
 //                     Linux:   https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/
 // If it's somewhere else, set CLOUDFLARED_PATH to the program's full path.
@@ -30,7 +31,7 @@ const STATE_FILE = path.join(__dirname, 'tunnel.json');   // read by the server 
 const children = [];
 
 function findCloudflared() {
-  const candidates = [process.env.CLOUDFLARED_PATH, 'cloudflared'];
+  const candidates = [process.env.CLOUDFLARED_PATH, require('./runtime').LOCAL, 'cloudflared'];
   if (process.platform === 'win32') {
     candidates.push('C:\\Program Files (x86)\\cloudflared\\cloudflared.exe', 'C:\\Program Files\\cloudflared\\cloudflared.exe',
       path.join(process.env.LOCALAPPDATA || '', 'Microsoft', 'WinGet', 'Links', 'cloudflared.exe'));
@@ -65,7 +66,12 @@ process.on('SIGINT', () => shutdown(0));
 process.on('SIGTERM', () => shutdown(0));
 
 (async () => {
-  const cloudflared = findCloudflared();
+  let cloudflared = findCloudflared();
+  if (!cloudflared) {
+    // not installed: get it by itself (official download into the runtime folder), then carry on
+    console.log('\ncloudflared was not found -- getting it now (one time only).');
+    cloudflared = await require('./runtime').ensureCloudflared(m => console.log('  ' + m));
+  }
   if (!cloudflared) {
     console.log('\ncloudflared is not installed (or not found).');
     console.log('  Windows: winget install --id Cloudflare.cloudflared');

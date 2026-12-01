@@ -5700,6 +5700,7 @@ var GAIN_MAINTENANCE = {};
 // save, so the defaults above only matter until the first save (or when you
 // press "Add missing defaults back").
 //   gain     = the most a chat (Nightbot) use gives (random 0..gain)
+//   exact    = true: a chat use gives exactly gain, no random range (optional)
 //   webGain  = the most a grinding-website use gives (optional, else gain)
 //   webMin   = the least a grinding-website use gives (optional)
 //   cooldownSec = this command's own cooldown in seconds (optional, else the normal one)
@@ -5712,6 +5713,7 @@ var DEFAULT_COMMANDS = Object.keys(GAIN_COMMANDS).map(function (type) {
   if (d.webGain) c.webGain = d.webGain;
   if (d.webMin) c.webMin = d.webMin;
   if (d.cooldownMs) c.cooldownSec = Math.round(d.cooldownMs / 1000);
+  if (d.exact) c.exact = true;
   c.reply = d.reply || 'posted: {type}';
   c.enabled = !GAIN_MAINTENANCE[type];
   c.builtin = true;
@@ -5740,6 +5742,7 @@ function cleanHubCommand(c, i) {
     if (nums[k] || v > 0) out[k] = v;
   }
   if (out.webMin && out.webGain && out.webMin > out.webGain) return 'type "' + type + '": the website minimum is bigger than the website maximum';
+  if (c.exact === true) out.exact = true;
   out.reply = reply || 'posted: {type}';
   out.enabled = c.enabled !== false;
   out.builtin = DEFAULT_COMMANDS.some(function (d) { return d.type === type; });
@@ -5752,6 +5755,7 @@ function applyHubCommands(list) {
   Object.keys(GAIN_MAINTENANCE).forEach(function (k) { delete GAIN_MAINTENANCE[k]; });
   list.forEach(function (c) {
     var d = { gain: c.gain, reply: c.reply };
+    if (c.exact) d.exact = true;
     if (c.webGain) d.webGain = c.webGain;
     if (c.webMin) d.webMin = c.webMin;
     if (c.cooldownSec) d.cooldownMs = c.cooldownSec * 1000;
@@ -5766,6 +5770,7 @@ function hubCommandList() {
     if (d.webGain) c.webGain = d.webGain;
     if (d.webMin) c.webMin = d.webMin;
     if (d.cooldownMs) c.cooldownSec = Math.round(d.cooldownMs / 1000);
+    if (d.exact) c.exact = true;
     c.reply = d.reply || 'posted: {type}';
     c.enabled = !GAIN_MAINTENANCE[type];
     c.builtin = DEFAULT_COMMANDS.some(function (x) { return x.type === type; });
@@ -5859,8 +5864,17 @@ var SCENE_FILE = path.join(__dirname, 'scene.json');
 var SCENE_DEFAULTS = {
   tabTitle: 'FYSC Season 1', titleBold: 'FAKING YOUR', titleRest: 'SUB COUNTS',
   liveTag: 'LIVE INTERACTIVE STREAM', season: 'SEASON 1', website: 'tnstats.dev', host: 'tnstats',
-  tagSeconds: 10, christmas: 'auto', christmasStart: '12-01', christmasEnd: '01-06'
+  tagSeconds: 10, christmas: 'auto', christmasStart: '12-01', christmasEnd: '01-06',
+  showStreamStats: true, showStreamPc: true, streamId: '', font: 'Outfit',
+  loadingText: '', loadingDoneText: 'Loaded successfully.', loadingSpinner: true, loadingColor: '', loadingLogo: true, loadingLogoUrl: '', loadingDim: 51,
+  effectsOn: true, effectScale: 1, effects: {}, style: {}
 };
+// The growth effects shown on a channel's rank box (frozen, bars, fires). threshold = growth per day where it starts.
+// scene_main.html uses the same ids; canOff = can be switched off on its own.
+var SCENE_EFFECTS = [{"id":"snow","name":"Frozen (snowflakes)","threshold":0,"img":"/MDM-lilianaV-FYSC/snowflakes.gif","canOff":false},{"id":"normal","name":"Normal (no effect)","threshold":25000,"img":"","canOff":false},{"id":"bar1","name":"Bar 1/8","threshold":250000,"img":"","canOff":false},{"id":"bar2","name":"Bar 1/4","threshold":350000,"img":"","canOff":false},{"id":"bar3","name":"Bar 1/2","threshold":500000,"img":"","canOff":false},{"id":"bar4","name":"Bar 3/4","threshold":750000,"img":"","canOff":false},{"id":"bar5","name":"Bar full","threshold":1000000,"img":"","canOff":false},{"id":"orange","name":"Big Fire","threshold":2000000,"img":"/MDM-lilianaV-FYSC/orangefirefixed.gif","canOff":true},{"id":"darkred","name":"Darkred Fire","threshold":3500000,"img":"/MDM-lilianaV-FYSC/redextremefire.gif","canOff":true},{"id":"yellow","name":"Yellow Fire","threshold":5000000,"img":"/MDM-lilianaV-FYSC/yellow_fire.gif","canOff":true},{"id":"red","name":"Red Fire","threshold":7500000,"img":"/MDM-lilianaV-FYSC/red_fire.gif","canOff":true},{"id":"green","name":"Green Fire","threshold":10000000,"img":"/MDM-lilianaV-FYSC/green_fire.gif","canOff":true},{"id":"blue","name":"Blue Fire","threshold":15000000,"img":"/MDM-lilianaV-FYSC/blue_fire.gif","canOff":true},{"id":"purple","name":"Purple Fire","threshold":25000000,"img":"/MDM-lilianaV-FYSC/purple_fire.gif","canOff":true},{"id":"aurora","name":"Aurora Fire","threshold":35000000,"img":"/MDM-lilianaV-FYSC/blue_flame.gif","canOff":true},{"id":"white","name":"White Fire","threshold":50000000,"img":"/MDM-lilianaV-FYSC/white_splash.gif","canOff":true},{"id":"rainbow","name":"Rainbow","threshold":65000000,"img":"/MDM-lilianaV-FYSC/rainbow.gif","canOff":true},{"id":"rainring","name":"Rainbow Ring","threshold":80000000,"img":"/MDM-lilianaV-FYSC/rainring.gif","canOff":true},{"id":"doublering","name":"Double Rainbow Ring","threshold":100000000,"img":"/MDM-lilianaV-FYSC/double_rainbow_ring.gif","canOff":true},{"id":"rainbowfire","name":"Rainbow Fire","threshold":200000000,"img":"/MDM-lilianaV-FYSC/rainbow_fire_90.gif","canOff":true}];
+var SCENE_STYLE_COLORS = ['pageBg', 'textColor', 'countColor', 'cardBg', 'cardBorder', 'avatarBorder', 'gainColor', 'loseColor', 'rankColor', 'titleColor'];
+var SCENE_STYLE_HIDE = ['ranks', 'images', 'names', 'counts', 'gains', 'graphs'];
+var SCENE_FONTS = ["Outfit","Inter","Roboto","Montserrat","Poppins","Nunito","Open Sans","Lato","Rubik","Space Grotesk","Oswald"];
 var SCENE_TEXT = ['tabTitle', 'titleBold', 'titleRest', 'liveTag', 'season', 'website', 'host'];
 function validDay(s) {
   var m = /^(\d\d)-(\d\d)$/.exec(s || '');
@@ -5886,6 +5900,100 @@ function cleanScene(o) {
   if (['auto', 'on', 'off'].indexOf(out.christmas) < 0) return 'Christmas must be auto, on or off.';
   out.christmasStart = o.christmasStart === undefined ? SCENE_DEFAULTS.christmasStart : o.christmasStart;
   out.christmasEnd = o.christmasEnd === undefined ? SCENE_DEFAULTS.christmasEnd : o.christmasEnd;
+  out.showStreamStats = o.showStreamStats === undefined ? SCENE_DEFAULTS.showStreamStats : o.showStreamStats;
+  out.showStreamPc = o.showStreamPc === undefined ? SCENE_DEFAULTS.showStreamPc : o.showStreamPc;
+  if (typeof out.showStreamStats !== 'boolean' || typeof out.showStreamPc !== 'boolean') return 'Stream stats and stream PC must be on or off.';
+  // stream (video) ID: a bare ID or a pasted youtube link; empty = the page's own default
+  var sid = String(o.streamId === undefined ? SCENE_DEFAULTS.streamId : o.streamId).trim();
+  if (sid) { var sm = /(?:v=|youtu[.]be[/]|[/]live[/]|[/]shorts[/]|[/]embed[/])([A-Za-z0-9_-]{11})/.exec(sid); if (sm) sid = sm[1]; }
+  if (sid && !/^[A-Za-z0-9_-]{11}$/.test(sid)) return 'The stream ID must be the 11 characters of the video ID (or a youtube link).';
+  out.streamId = sid;
+  out.font = o.font === undefined ? SCENE_DEFAULTS.font : o.font;
+  if (SCENE_FONTS.indexOf(out.font) < 0) return 'Pick a font from the list.';
+  // loading screen
+  var lt = o.loadingText === undefined ? SCENE_DEFAULTS.loadingText : o.loadingText, ld = o.loadingDoneText === undefined ? SCENE_DEFAULTS.loadingDoneText : o.loadingDoneText;
+  if (typeof lt !== 'string' || typeof ld !== 'string') return 'The loading texts must be text.';
+  out.loadingText = lt.replace(/[\r\n\t]+/g, ' ').trim().slice(0, 80);
+  out.loadingDoneText = ld.replace(/[\r\n\t]+/g, ' ').trim().slice(0, 80);
+  out.loadingSpinner = o.loadingSpinner === undefined ? SCENE_DEFAULTS.loadingSpinner : o.loadingSpinner;
+  out.loadingLogo = o.loadingLogo === undefined ? SCENE_DEFAULTS.loadingLogo : o.loadingLogo;
+  if (typeof out.loadingSpinner !== 'boolean' || typeof out.loadingLogo !== 'boolean') return 'The loading spinner and logo must be on or off.';
+  out.loadingColor = String(o.loadingColor === undefined ? SCENE_DEFAULTS.loadingColor : o.loadingColor).trim();
+  if (out.loadingColor && !/^#[0-9a-fA-F]{6}$/.test(out.loadingColor)) return 'The spinner colour must look like #ff2fb0.';
+  out.loadingLogoUrl = String(o.loadingLogoUrl === undefined ? SCENE_DEFAULTS.loadingLogoUrl : o.loadingLogoUrl).trim();
+  if (out.loadingLogoUrl && !/^(https?:[/][/]|[/])[^\s"'<>()]{1,300}$/.test(out.loadingLogoUrl)) return 'The logo address must start with http(s):// or / and have no spaces.';
+  var dim = Number(o.loadingDim === undefined ? SCENE_DEFAULTS.loadingDim : o.loadingDim);
+  if (!isFinite(dim) || dim < 0 || dim > 100) return 'The loading background darkness must be 0 to 100.';
+  out.loadingDim = Math.round(dim);
+  // growth effects
+  out.effectsOn = o.effectsOn === undefined ? SCENE_DEFAULTS.effectsOn : o.effectsOn;
+  if (typeof out.effectsOn !== 'boolean') return 'Effects must be on or off.';
+  var es = Number(o.effectScale === undefined ? SCENE_DEFAULTS.effectScale : o.effectScale);
+  if (!isFinite(es) || es < 0.05 || es > 20) return 'The effect difficulty must be between 0.05 and 20.';
+  out.effectScale = Math.round(es * 100) / 100;
+  out.effects = {};
+  var eo = o.effects === undefined ? {} : o.effects;
+  if (!eo || typeof eo !== 'object' || Array.isArray(eo)) return 'The effects list is not valid.';
+  for (var ei = 0; ei < SCENE_EFFECTS.length; ei++) {
+    var ef = SCENE_EFFECTS[ei], ev = eo[ef.id];
+    if (!ev || typeof ev !== 'object') continue;
+    var item = {};
+    if (ev.threshold !== undefined && ev.threshold !== null && ev.threshold !== '' && ef.id !== 'snow') {
+      var th = Number(ev.threshold);
+      if (!isFinite(th) || th < 0 || th > 1e12 || Math.floor(th) !== th) return 'The start of "' + ef.name + '" must be a whole number from 0 up.';
+      if (th !== ef.threshold) item.threshold = th;
+    }
+    if (ev.enabled === false && ef.canOff) item.enabled = false;
+    if (Object.keys(item).length) out.effects[ef.id] = item;
+  }
+  // style (colours, shapes, what to hide, custom CSS) -- modelled on the Styling / Design settings of lcedit.com/top50
+  var so = o.style === undefined ? {} : o.style;
+  if (!so || typeof so !== 'object' || Array.isArray(so)) return 'The style settings are not valid.';
+  var st = {}, i2;
+  for (i2 = 0; i2 < SCENE_STYLE_COLORS.length; i2++) {
+    var ck = SCENE_STYLE_COLORS[i2], cv = so[ck];
+    if (cv === undefined || cv === null || cv === '') continue;
+    if (typeof cv !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(cv)) return 'The colour for "' + ck + '" must look like #ff2fb0.';
+    st[ck] = cv.toLowerCase();
+  }
+  var snum = { cardRadius: [0, 100], imageRadius: [0, 50], cardBorderWidth: [0, 10], bgVideoOpacity: [0, 100] };
+  for (var nk in snum) {
+    var nv = so[nk];
+    if (nv === undefined || nv === null || nv === '') continue;
+    nv = Number(nv);
+    if (!isFinite(nv) || nv < snum[nk][0] || nv > snum[nk][1]) return '"' + nk + '" must be a number from ' + snum[nk][0] + ' to ' + snum[nk][1] + '.';
+    st[nk] = Math.round(nv * 10) / 10;
+  }
+  var senum = { nameAlign: ['left', 'center', 'right'], countAlign: ['left', 'center', 'right'], countWeight: ['100', '200', '300', '400', '500', '600', '700', '800', '900'] };
+  for (var ek in senum) {
+    var evv = so[ek];
+    if (evv === undefined || evv === null || evv === '') continue;
+    evv = String(evv);
+    if (senum[ek].indexOf(evv) < 0) return '"' + ek + '" has a value that is not in the list.';
+    st[ek] = evv;
+  }
+  if (so.hide !== undefined) {
+    if (!Array.isArray(so.hide)) return 'The hide list is not valid.';
+    var hh = so.hide.filter(function (x, ix, arr) { return SCENE_STYLE_HIDE.indexOf(x) >= 0 && arr.indexOf(x) === ix; });
+    if (hh.length) st.hide = hh;
+  }
+  if (so.bgImage) {
+    var bi = String(so.bgImage).trim();
+    if (!/^(https?:[/][/]|[/])[^\s"'<>()]{1,300}$/.test(bi)) return 'The background picture address must start with http(s):// or / and have no spaces.';
+    st.bgImage = bi;
+  }
+  if (so.bgVideo) {
+    var bv = String(so.bgVideo).trim();
+    if (!/^(https?:[/][/]|[/])[^\s"'<>()]{1,300}$/.test(bv)) return 'The background video address must start with http(s):// or / and have no spaces.';
+    st.bgVideo = bv;
+  }
+  if (so.customCss) {
+    var cc = String(so.customCss);
+    if (cc.length > 20000) return 'The custom CSS can be at most 20000 characters.';
+    if (/<[/]?\s*style|<[/]?\s*script/i.test(cc)) return 'The custom CSS can only hold CSS (no HTML tags).';
+    st.customCss = cc;
+  }
+  out.style = st;
   if (!validDay(out.christmasStart) || !validDay(out.christmasEnd)) return 'The Christmas dates must be real days (MM-DD).';
   return out;
 }
@@ -5901,7 +6009,7 @@ var SceneSettings = Object.assign({}, SCENE_DEFAULTS);
 })();
 app.get('/api/scene', function (req, res) {
   res.setHeader('Cache-Control', 'no-store');
-  res.json({ settings: SceneSettings, defaults: SCENE_DEFAULTS });
+  res.json({ settings: SceneSettings, defaults: SCENE_DEFAULTS, effectList: SCENE_EFFECTS });
 });
 app.post('/api/scene', jsonParser, function (req, res) {
   if (!hubAdminOk(req)) return res.status(401).json({ error: adminPassword() ? 'Wrong admin password.' : 'Set a password in admin_panel_secret.json first.' });
@@ -6746,6 +6854,8 @@ function applyGainCommand(u, res) {
   var maxGain = (u.fromWeb && cmd.webGain) ? cmd.webGain : cmd.gain;
   var minGain = (u.fromWeb && cmd.webGain && cmd.webMin) ? cmd.webMin : 0;
   var gained = minGain ? random(minGain, maxGain + 1) : random(0, maxGain);   // 0..max unchanged for everything else
+  // 'Exact' commands (commands.html) give precisely what they say in chat, no random range. Website boosts keep their own webMin..webGain range.
+  if (cmd.exact && !u.fromWeb) gained = maxGain;
   channel.estSubGain += gained;
   channel.lastGrindAt = Date.now();   // grinding resets the idle clock (even a 0 roll)
   channel.expiresNowMax = false;

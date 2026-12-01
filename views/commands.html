@@ -137,7 +137,7 @@
 <header class="top">
   <div>
     <h1><span class="badge-dot"></span>FYSC Commands</h1>
-    <p>Every chat command in one place: how many subs it can give, its reply, on or off, and your own custom commands. Each chat use gives a random amount from 0 up to the max gain.</p>
+    <p>Every chat command in one place: how many subs it can give, its reply, on or off, and your own custom commands. Each chat use gives a random amount from 0 up to the max gain, or exactly the max gain when <b>Exact</b> is ticked.</p>
   </div>
   <a class="link-button ghost" href="admin.html">&larr; Admin panel</a>
 </header>
@@ -165,14 +165,15 @@
 <section class="card">
   <div class="toolbar">
     <div class="card-head"><div class="card-icon">#</div><div><h2>Post commands</h2><p class="desc">Edit straight in the table, then press Save.</p></div></div>
+    <label class="switch"><input type="checkbox" id="allExact"> Every command gives exactly its max gain</label>
     <label class="switch"><input type="checkbox" id="advToggle"> Website and cooldown settings</label>
   </div>
   <div class="table-wrap">
   <table>
     <thead><tr>
-      <th>On</th><th>Chat command</th><th>Type (in the URL)</th><th>Max gain</th><th class="adv-col">Website max</th><th class="adv-col">Website min</th><th class="adv-col">Cooldown (s)</th><th>Reply <span class="hint">({type}, {gain})</span></th><th></th><th>Nightbot</th><th></th>
+      <th>On</th><th>Chat command</th><th>Type (in the URL)</th><th>Max gain</th><th>Exact <span class="hint">(no range)</span></th><th class="adv-col">Website max</th><th class="adv-col">Website min</th><th class="adv-col">Cooldown (s)</th><th>Reply <span class="hint">({type}, {gain})</span></th><th></th><th>Nightbot</th><th></th>
     </tr></thead>
-    <tbody id="rows"><tr><td colspan="11">Loading...</td></tr></tbody>
+    <tbody id="rows"><tr><td colspan="12">Loading...</td></tr></tbody>
   </table>
   </div>
 </section>
@@ -276,15 +277,19 @@ $('newKeyBtn').addEventListener('click', async () => {
 function status(text, ok) { const s = $('status'); s.textContent = text; s.className = ok === undefined ? '' : (ok ? 'ok' : 'err'); }
 function esc(s) { return String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch])); }
 
+function syncAllExact() { $('allExact').checked = list.length > 0 && list.every(c => c.exact); }
+$('allExact').addEventListener('change', e => { list.forEach(c => { c.exact = e.target.checked; }); render(); status('Not saved yet.'); });
 function render() {
+  syncAllExact();
   const rows = $('rows');
-  if (!list.length) { rows.innerHTML = '<tr><td colspan="11">No commands yet.</td></tr>'; return; }
+  if (!list.length) { rows.innerHTML = '<tr><td colspan="12">No commands yet.</td></tr>'; return; }
   rows.innerHTML = list.map((c, i) => `
     <tr class="${c.enabled ? '' : 'off'}" data-i="${i}">
       <td class="keep"><input type="checkbox" data-f="enabled" ${c.enabled ? 'checked' : ''} aria-label="on"></td>
       <td class="chat"><input type="text" data-f="chat" value="${esc(c.chat || '')}"></td>
       <td class="type"><input type="text" data-f="type" value="${esc(c.type)}"></td>
       <td class="gain"><input type="number" data-f="gain" min="0" step="1" value="${c.gain}"></td>
+      <td class="keep"><input type="checkbox" data-f="exact" ${c.exact ? 'checked' : ''} aria-label="exact amount"></td>
       <td class="gain adv-col"><input type="number" data-f="webGain" min="0" step="1" value="${c.webGain ?? ''}" placeholder="same"></td>
       <td class="gain adv-col"><input type="number" data-f="webMin" min="0" step="1" value="${c.webMin ?? ''}" placeholder="0"></td>
       <td class="cd adv-col"><input type="number" data-f="cooldownSec" min="0" step="1" value="${c.cooldownSec ?? ''}" placeholder="normal"></td>
@@ -299,6 +304,7 @@ $('rows').addEventListener('input', e => {
   const tr = e.target.closest('tr'), f = e.target.dataset.f; if (!tr || !f) return;
   const c = list[+tr.dataset.i];
   if (f === 'enabled') { c.enabled = e.target.checked; tr.className = c.enabled ? '' : 'off'; }
+  else if (f === 'exact') { c.exact = e.target.checked; syncAllExact(); }
   else if (['gain', 'webGain', 'webMin', 'cooldownSec'].includes(f)) c[f] = e.target.value === '' ? (f === 'gain' ? '' : undefined) : Number(e.target.value);
   else c[f] = e.target.value;
   status('Not saved yet.');
