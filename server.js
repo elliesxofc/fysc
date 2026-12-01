@@ -5919,12 +5919,16 @@ app.post('/api/scene', jsonParser, function (req, res) {
 // ---- Profile pictures: /avatar/<channel id> ---------------------------------------------------------
 // The pages ask for this when a channel's YouTube picture doesn't load. It answers with the first that works:
 //   1. avatars/custom/<channel id>.png (or .jpg/.webp/.gif) -- your own picture, never replaced
-//   2. avatars/<channel id>.<ext> -- the saved copy (the server saves every YouTube picture there)
-//   3. the channel's YouTube picture, fetched by the server (then saved)
-//   4. banner.yt (its "not found" placeholder is skipped), saved too
-//   5. the default picture: avatars/custom/default.png (or .jpg/.webp/.gif/.svg) if you made one,
+//   2. the saved copy in avatars/, if it was saved less than a day ago (it came from the sources below anyway)
+//   3. the channel's YouTube picture, fetched by the server
+//   4. the picture on the channel's YouTube page (no API key needed)
+//   5. banner.yt (its "not found" placeholder is skipped)
+//   6. unavatar.io
+//   7. the saved copy in avatars/, however old -- the backup when every source above fails
+//   8. the default picture: avatars/custom/default.png (or .jpg/.webp/.gif/.svg) if you made one,
 //      else a faceless grey person
-// FYSC_SAVE_AVATARS=0 turns off the saving in the background (the /avatar route still works).
+// Whatever 3-6 find is saved in avatars/ (about 5 KB a channel). Saved pictures of channels that are no
+// longer on the board are deleted. FYSC_SAVE_AVATARS=0 turns off the saving in the background.
 var AVATAR_DIR = path.join(__dirname, 'avatars');
 var AVATAR_CUSTOM_DIR = path.join(AVATAR_DIR, 'custom');
 try { fs.mkdirSync(AVATAR_CUSTOM_DIR, { recursive: true }); } catch (e) {}
@@ -5934,7 +5938,9 @@ var AVATAR_DEFAULT_SVG =
   "<rect width='128' height='128' fill='#9aa0a6'/>" +
   "<circle cx='64' cy='50' r='24' fill='#e8eaed'/>" +
   "<path d='M18 128c3-28 22-44 46-44s43 16 46 44z' fill='#e8eaed'/></svg>";
-var avatarMiss = {};      // cid -> when the last full lookup found nothing (the default is sent for an hour)
+var AVATAR_FRESH_MS = 24 * 60 * 60 * 1000;
+var AVATAR_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36';
+var avatarMiss = {};      // cid -> when every online source last failed (they're tried again after an hour)
 var avatarBusy = {};      // cid -> lookup in progress (one at a time per channel)
 
 function avatarCidOk(cid) { return /^UC[\w-]{22}$/.test(cid); }
@@ -5960,9 +5966,10 @@ function sendDefaultAvatar(res) {
 // YouTube serves any size from the same address (=sNNN); 240px is plenty for every page
 function avatarSizedUrl(url) { return /yt3\.(ggpht|googleusercontent)\.com/.test(url) ? url.replace(/=s\d+/, '=s240') : url; }
 function fetchAvatarImage(url) {
+  if (!url) return Promise.resolve(null);
   return axios.get(url, {
     responseType: 'arraybuffer', timeout: 10000, maxContentLength: 1024 * 1024, maxRedirects: 3,
-    headers: { 'User-Agent': 'Mozilla/5.0 (FYSC avatar saver)' }, validateStatus: function (s) { return s === 200; }
+    headers: { 'User-Agent': AVATAR_UA }, validateStatus: function (s) { return s === 200; }
   }).then(function (r) {
     if (String(r.headers['x-banner-status'] || '').toLowerCase() === 'not-found') return null;   // banner.yt's "Y" placeholder
     var type = String(r.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
@@ -5971,6 +5978,23 @@ function fetchAvatarImage(url) {
     return { ext: ext, data: Buffer.from(r.data) };
   }).catch(function () { return null; });
 }
+// the og:image on the channel's YouTube page (a made-up or deleted channel has none)
+function fetchYouTubePageAvatar(cid) {
+  return axios.get('https://www.youtube.com/channel/' + cid, {
+    responseType: 'text', timeout: 15000, maxContentLength: 4 * 1024 * 1024, maxRedirects: 3,
+    headers: { 'User-Agent': AVATAR_UA, 'Accept-Language': 'en', 'Cookie': 'CONSENT=YES+1; SOCS=CAI' },
+    validateStatus: function (s) { return s === 200; }
+  }).then(function (r) {
+    var m = /<meta property="og:image" content="([^"]+)"/.exec(String(r.data || ''));
+    return m && /^https:\/\/yt3\.(ggpht|googleusercontent)\.com\//.test(m[1]) ? fetchAvatarImage(avatarSizedUrl(m[1])) : null;
+  }).catch(function () { return null; });
+}
+// tries the sources one after another, stops at the first picture
+function firstAvatar(sources) {
+  return sources.reduce(function (p, next) {
+    return p.then(function (img) { return img || next(); });
+  }, Promise.resolve(null));
+}
 function saveAvatarFile(cid, img) {
   for (var ext in AVATAR_TYPES) if (ext !== img.ext) { try { fs.unlinkSync(path.join(AVATAR_DIR, cid + '.' + ext)); } catch (e) {} }
   var f = path.join(AVATAR_DIR, cid + '.' + img.ext);
@@ -5978,17 +6002,21 @@ function saveAvatarFile(cid, img) {
   fs.renameSync(f + '.tmp', f);
   return f;
 }
-// Gets the channel's picture (YouTube first, then banner.yt unless onlyYouTube) and saves it.
+// Looks the picture up online and saves it. onlyYouTube = only YouTube's own sources (the background saver).
 // Resolves to the saved file, or null.
 function downloadAvatar(cid, onlyYouTube) {
   if (avatarBusy[cid]) return avatarBusy[cid];
   var e = FCData[cid];
   var yt = e && /^https?:\/\//.test(e.cimage || '') ? avatarSizedUrl(e.cimage) : null;
-  var p = (yt ? fetchAvatarImage(yt) : Promise.resolve(null))
-    .then(function (img) {
-      if (img || onlyYouTube) return img;
-      return fetchAvatarImage('https://www.banner.yt/' + cid + '/avatar');
-    })
+  var sources = [
+    function () { return fetchAvatarImage(yt); },
+    function () { return fetchYouTubePageAvatar(cid); }
+  ];
+  if (!onlyYouTube) sources.push(
+    function () { return fetchAvatarImage('https://www.banner.yt/' + cid + '/avatar'); },
+    function () { return fetchAvatarImage('https://unavatar.io/youtube/' + cid + '?fallback=false'); }
+  );
+  var p = firstAvatar(sources)
     .then(function (img) {
       if (!img) { if (!onlyYouTube) avatarMiss[cid] = Date.now(); return null; }
       delete avatarMiss[cid];
@@ -6007,12 +6035,20 @@ app.get('/avatar/:cid', function (req, res) {
   var own = findAvatarFile(AVATAR_CUSTOM_DIR, cid, false);
   if (own) return sendAvatarFile(res, own, 300);
   var saved = findAvatarFile(AVATAR_DIR, cid, false);
-  if (saved) return sendAvatarFile(res, saved, 3600);
-  if (avatarMiss[cid] && Date.now() - avatarMiss[cid] < 60 * 60 * 1000) return sendDefaultAvatar(res);
+  var savedAge = Infinity;
+  if (saved) { try { savedAge = Date.now() - fs.statSync(saved).mtimeMs; } catch (e) {} }
+  if (saved && savedAge < AVATAR_FRESH_MS) return sendAvatarFile(res, saved, 3600);
+  function backup() {                                             // the folder, then the default
+    if (res.headersSent) return;
+    var f = findAvatarFile(AVATAR_DIR, cid, false);
+    if (f) return sendAvatarFile(res, f, 600);
+    sendDefaultAvatar(res);
+  }
+  if (avatarMiss[cid] && Date.now() - avatarMiss[cid] < 60 * 60 * 1000) return backup();
   downloadAvatar(cid, false).then(function (file) {
     if (res.headersSent) return;
     if (file) return sendAvatarFile(res, file, 3600);
-    sendDefaultAvatar(res);
+    backup();
   });
 });
 
@@ -6029,17 +6065,26 @@ setInterval(function () {
   delete avatarQueued[cid];
   downloadAvatar(cid, true);
 }, 1500).unref();
-// channels with a YouTube picture but no saved copy yet: 30s after the start, then every 6 hours
-function queueMissingAvatars() {
+// 30s after the start, then every 6 hours: save the channels that have no copy yet,
+// and delete the saved copies of channels that are no longer on the board
+function checkSavedAvatars() {
   var have = {};
-  try { fs.readdirSync(AVATAR_DIR).forEach(function (f) { have[f.replace(/\.[a-z]+$/i, '')] = true; }); } catch (e) {}
+  var boardLoaded = Object.keys(FCData).length > 0;   // never clean up against an empty board
+  try {
+    fs.readdirSync(AVATAR_DIR).forEach(function (f) {
+      var m = /^(UC[\w-]{22})\.(png|jpe?g|webp|gif)(\.tmp)?$/i.exec(f);
+      if (!m) return;
+      if (boardLoaded && !FCData[m[1]]) { try { fs.unlinkSync(path.join(AVATAR_DIR, f)); } catch (e) {} return; }
+      if (!m[3]) have[m[1]] = true;
+    });
+  } catch (e) {}
   Object.keys(FCData).forEach(function (cid) {
     var e = FCData[cid];
     if (!have[cid] && e && /^https?:\/\//.test(e.cimage || '')) queueAvatarSave(cid);
   });
 }
-setTimeout(queueMissingAvatars, 30 * 1000).unref();
-setInterval(queueMissingAvatars, 6 * 60 * 60 * 1000).unref();
+setTimeout(checkSavedAvatars, 30 * 1000).unref();
+setInterval(checkSavedAvatars, 6 * 60 * 60 * 1000).unref();
 
 
 // Rejects unknown :type before the cooldown runs, so made-up types can't

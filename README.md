@@ -110,10 +110,15 @@ Don't do this if you already have a `fakecounts_data.json` — it would replace 
 The pages show each channel's YouTube picture. If it doesn't load, they ask FYSC (`/avatar/<channel id>`), which answers with the first one that works:
 
 1. **Your own picture:** `avatars/custom/<channel id>.png` (or `.jpg`, `.webp`, `.gif`). FYSC never replaces these.
-2. **The saved copy:** `avatars/<channel id>.jpg`. FYSC saves every channel's YouTube picture there in the background (one every 1.5 seconds), and saves it again when a channel changes its picture.
-3. **YouTube**, fetched by FYSC itself (then saved).
-4. **banner.yt** (its "Y" picture for unknown channels is skipped), saved too.
-5. **The default picture:** a faceless grey person, or your own `avatars/custom/default.png` (or `.jpg`, `.webp`, `.gif`, `.svg`).
+2. **The saved copy, if it's less than a day old** (it came from the sources below anyway).
+3. **YouTube**, fetched by FYSC itself.
+4. **The channel's YouTube page** (the picture on it, no API key needed).
+5. **banner.yt** (its "Y" picture for unknown channels is skipped).
+6. **unavatar.io**.
+7. **The saved copy, however old:** `avatars/<channel id>.jpg`. This is the backup when every online source fails.
+8. **The default picture:** a faceless grey person, or your own `avatars/custom/default.png` (or `.jpg`, `.webp`, `.gif`, `.svg`).
+
+Whatever 3–6 find is saved in `avatars/`. FYSC also saves every channel's YouTube picture there in the background (one every 1.5 seconds) and again when a channel changes its picture, so the backup exists before YouTube ever fails. Each picture is about 5 KB (5,000 channels ≈ 25 MB), and saved pictures of channels that are no longer on the board are deleted every 6 hours.
 
 The `avatars/` folder is made on the first start and stays on your PC (it's in `.gitignore`). Back it up with your data files if you want to keep the saved pictures. `FYSC_SAVE_AVATARS=0` turns off the saving in the background.
 

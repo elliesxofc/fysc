@@ -1,6 +1,7 @@
 // Profile picture fallback for the pages that don't have their own.
 // When a channel's picture doesn't load, this asks the FYSC server for it
-// (/avatar/<channel id>: your own picture -> the saved copy -> YouTube -> banner.yt -> the default picture).
+// (/avatar/<channel id>: your own picture -> YouTube -> the YouTube page -> banner.yt -> unavatar.io
+//  -> the saved copy -> the default picture).
 // If even the server can't answer, it shows a faceless grey person.
 (function () {
   var LAST = 'data:image/svg+xml,' + encodeURIComponent(
