@@ -397,6 +397,7 @@ var htmlPath = path.join(__dirname, 'views');
 // boards still show up right away. Swapping an image for a new one under
 // the SAME filename can take up to a day to show -- rename it instead.
 var STATIC_MEDIA_RE = /\.(png|jpe?g|gif|webp|svg|ico|woff2?|ttf|otf|mp3|mp4|webm)$/i;
+app.get('/favicon.ico', function (req, res) { res.status(204).end(); });   // no icon file: answer quietly instead of a 404
 app.use(express.static(htmlPath, {
   setHeaders: function (res, filePath) {
     if (STATIC_MEDIA_RE.test(filePath)) res.setHeader('Cache-Control', 'public, max-age=86400');
@@ -5872,7 +5873,7 @@ var SCENE_DEFAULTS = {
 // The growth effects shown on a channel's rank box (frozen, bars, fires). threshold = growth per day where it starts.
 // scene_main.html uses the same ids; canOff = can be switched off on its own.
 var SCENE_EFFECTS = [{"id":"snow","name":"Frozen (snowflakes)","threshold":0,"img":"/MDM-lilianaV-FYSC/snowflakes.gif","canOff":false},{"id":"normal","name":"Normal (no effect)","threshold":25000,"img":"","canOff":false},{"id":"bar1","name":"Bar 1/8","threshold":250000,"img":"","canOff":false},{"id":"bar2","name":"Bar 1/4","threshold":350000,"img":"","canOff":false},{"id":"bar3","name":"Bar 1/2","threshold":500000,"img":"","canOff":false},{"id":"bar4","name":"Bar 3/4","threshold":750000,"img":"","canOff":false},{"id":"bar5","name":"Bar full","threshold":1000000,"img":"","canOff":false},{"id":"orange","name":"Big Fire","threshold":2000000,"img":"/MDM-lilianaV-FYSC/orangefirefixed.gif","canOff":true},{"id":"darkred","name":"Darkred Fire","threshold":3500000,"img":"/MDM-lilianaV-FYSC/redextremefire.gif","canOff":true},{"id":"yellow","name":"Yellow Fire","threshold":5000000,"img":"/MDM-lilianaV-FYSC/yellow_fire.gif","canOff":true},{"id":"red","name":"Red Fire","threshold":7500000,"img":"/MDM-lilianaV-FYSC/red_fire.gif","canOff":true},{"id":"green","name":"Green Fire","threshold":10000000,"img":"/MDM-lilianaV-FYSC/green_fire.gif","canOff":true},{"id":"blue","name":"Blue Fire","threshold":15000000,"img":"/MDM-lilianaV-FYSC/blue_fire.gif","canOff":true},{"id":"purple","name":"Purple Fire","threshold":25000000,"img":"/MDM-lilianaV-FYSC/purple_fire.gif","canOff":true},{"id":"aurora","name":"Aurora Fire","threshold":35000000,"img":"/MDM-lilianaV-FYSC/blue_flame.gif","canOff":true},{"id":"white","name":"White Fire","threshold":50000000,"img":"/MDM-lilianaV-FYSC/white_splash.gif","canOff":true},{"id":"rainbow","name":"Rainbow","threshold":65000000,"img":"/MDM-lilianaV-FYSC/rainbow.gif","canOff":true},{"id":"rainring","name":"Rainbow Ring","threshold":80000000,"img":"/MDM-lilianaV-FYSC/rainring.gif","canOff":true},{"id":"doublering","name":"Double Rainbow Ring","threshold":100000000,"img":"/MDM-lilianaV-FYSC/double_rainbow_ring.gif","canOff":true},{"id":"rainbowfire","name":"Rainbow Fire","threshold":200000000,"img":"/MDM-lilianaV-FYSC/rainbow_fire_90.gif","canOff":true}];
-var SCENE_STYLE_COLORS = ['pageBg', 'textColor', 'countColor', 'cardBg', 'cardBorder', 'avatarBorder', 'gainColor', 'loseColor', 'rankColor', 'titleColor'];
+var SCENE_STYLE_COLORS = ['pageBg', 'glowColor', 'textColor', 'countColor', 'cardBg', 'cardBorder', 'avatarBorder', 'gainColor', 'loseColor', 'rankColor', 'titleColor'];
 var SCENE_STYLE_HIDE = ['ranks', 'images', 'names', 'counts', 'gains', 'graphs'];
 var SCENE_FONTS = ["Outfit","Inter","Roboto","Montserrat","Poppins","Nunito","Open Sans","Lato","Rubik","Space Grotesk","Oswald"];
 var SCENE_TEXT = ['tabTitle', 'titleBold', 'titleRest', 'liveTag', 'season', 'website', 'host'];
@@ -5884,6 +5885,9 @@ function validDay(s) {
 }
 // Returns the cleaned settings, or an error message.
 function cleanScene(o) {
+  try { return cleanSceneInner(o); } catch (e) { if (typeof e === 'string') return e; throw e; }
+}
+function cleanSceneInner(o) {
   if (!o || typeof o !== 'object') return 'No settings were sent.';
   var out = {};
   for (var i = 0; i < SCENE_TEXT.length; i++) {
@@ -5992,6 +5996,44 @@ function cleanScene(o) {
     if (cc.length > 20000) return 'The custom CSS can be at most 20000 characters.';
     if (/<[/]?\s*style|<[/]?\s*script/i.test(cc)) return 'The custom CSS can only hold CSS (no HTML tags).';
     st.customCss = cc;
+  }
+  // text: font, size, weight, italic, case and spacing for the name, the count and the rank number
+  if (so.text !== undefined) {
+    var tx = so.text;
+    if (!tx || typeof tx !== 'object' || Array.isArray(tx)) return 'The text settings are not valid.';
+    var cleanText = {};
+    ['name', 'count', 'rank'].forEach(function (part) {
+      var tp = tx[part];
+      if (!tp || typeof tp !== 'object') return;
+      var tc = {};
+      if (tp.font) {
+        var fn = String(tp.font).trim();
+        if (!/^[A-Za-z0-9 ]{1,40}$/.test(fn)) throw 'The font for the ' + part + ' can only have letters, numbers and spaces (a Google Fonts name).';
+        tc.font = fn;
+      }
+      if (tp.size !== undefined && tp.size !== null && tp.size !== '') {
+        var sz = Number(tp.size);
+        if (!isFinite(sz) || sz < 30 || sz > 250) throw 'The size of the ' + part + ' must be 30 to 250 %.';
+        tc.size = Math.round(sz);
+      }
+      if (tp.weight) {
+        if (['100', '200', '300', '400', '500', '600', '700', '800', '900'].indexOf(String(tp.weight)) < 0) throw 'The weight of the ' + part + ' is not in the list.';
+        tc.weight = String(tp.weight);
+      }
+      if (tp.italic === true) tc.italic = true;
+      if (tp.caseMode) {
+        if (['upper', 'lower'].indexOf(tp.caseMode) < 0) throw 'The letter case of the ' + part + ' is not in the list.';
+        tc.caseMode = tp.caseMode;
+      }
+      if (tp.spacing !== undefined && tp.spacing !== null && tp.spacing !== '') {
+        var sp = Number(tp.spacing);
+        if (!isFinite(sp) || sp < -5 || sp > 20) throw 'The letter spacing of the ' + part + ' must be -5 to 20 px.';
+        tc.spacing = Math.round(sp * 10) / 10;
+      }
+      if (Object.keys(tc).length) cleanText[part] = tc;
+    });
+    if (tx.alsoFast === true) cleanText.alsoFast = true;
+    if (Object.keys(cleanText).length) st.text = cleanText;
   }
   out.style = st;
   if (!validDay(out.christmasStart) || !validDay(out.christmasEnd)) return 'The Christmas dates must be real days (MM-DD).';
@@ -8339,17 +8381,13 @@ function AuditCounters() {
 	}
 }
 
+  // Ping test (checkping.html measures the round trip itself, so this answers right away -- no artificial delay).
+  // Also tells the page how long the server has been running.
   app.get('/ping', (req, res) => {
-    const startTime = Date.now();
-  
-    // Simulating processing time with a delay
-    setTimeout(() => {
-      const endTime = Date.now();
-      const pingTime = endTime - startTime;
-      res.json({ ping: pingTime });
-    }, 100); // Adjust delay time as needed
+    res.set('Cache-Control', 'no-store');
+    res.json({ ok: true, serverTime: Date.now(), uptimeSec: Math.round(process.uptime()) });
   });
-  
+
   // Serve the HTML file from the 'views' directory
   app.get('/checkping.html', (req, res) => {
     res.sendFile(path.join(__dirname, 'views', 'checkping.html'));

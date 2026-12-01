@@ -1,60 +1,163 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <title>Ping Test</title>
-  <!-- Link to the Odometer.js library -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/odometer.js/0.4.8/themes/odometer-theme-default.min.css">
-
-  <style>
-    /* Custom styles for the ping time display */
-    body {
-      font-family: 'Gotham', sans-serif; /* Change font to Gotham */
-    }
-
-    h1 {
-      font-size: 40px; /* Increase header font size */
-    }
-
-    .odometer {
-      font-size: 72px; /* Increase odometer font size */
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ping test - FYSC</title>
+<style>
+  :root { --bg:#0f1115; --surface:#171a21; --surface-2:#1e222b; --border:#2a2f3a; --text:#e8ecf5; --dim:#9aa3b5; --good:#3ddc84; --ok:#ffd24d; --slow:#ff9f43; --bad:#ff5d5d; --accent:#6c6cff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); font-family: Inter, system-ui, Segoe UI, Roboto, Arial, sans-serif; padding: 24px 16px 48px; }
+  .page { max-width: 760px; margin: 0 auto; }
+  a.back { color: var(--dim); text-decoration: none; font-size: 13px; }
+  a.back:hover { color: var(--text); }
+  h1 { margin: 10px 0 4px; font-size: 26px; }
+  p.sub { margin: 0 0 18px; color: var(--dim); font-size: 14px; line-height: 1.5; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; margin-bottom: 14px; }
+  .hero { display: flex; align-items: flex-end; gap: 18px; flex-wrap: wrap; justify-content: space-between; }
+  .big { font-size: 84px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -1px; }
+  .big small { font-size: 26px; font-weight: 600; color: var(--dim); margin-left: 6px; letter-spacing: 0; }
+  .badge { display: inline-block; padding: 5px 12px; border-radius: 999px; font-size: 13px; font-weight: 700; background: var(--surface-2); border: 1px solid var(--border); }
+  .where { color: var(--dim); font-size: 13px; margin-top: 8px; }
+  canvas { width: 100%; height: 150px; display: block; margin-top: 14px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-top: 14px; }
+  .stat { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+  .stat b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--dim); }
+  .controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  button, select { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 9px 14px; font: inherit; font-size: 14px; cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); font-weight: 700; }
+  button:hover { filter: brightness(1.15); }
+  .note { color: var(--dim); font-size: 12.5px; line-height: 1.6; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; margin-right: 14px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+</style>
 </head>
 <body>
-  <h1>Ping Test</h1>
-  <p>Ping time: <span class="odometer" id="pingTime">Calculating...</span></p>
+<div class="page">
+  <a class="back" href="index.html">&larr; All pages</a>
+  <h1>Ping test</h1>
+  <p class="sub">How fast this page gets an answer from the FYSC server, measured from the device you opened it on. Open it on your phone or another PC to test the connection to your stream PC, or through your tunnel address to test the way Nightbot reaches you.</p>
 
-  <!-- Link to the Odometer.js library -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/odometer.js/0.4.8/odometer.min.js"></script>
+  <div class="card">
+    <div class="hero">
+      <div>
+        <div class="big"><span id="now">--</span><small>ms</small></div>
+        <div class="where" id="where">Connecting...</div>
+      </div>
+      <div style="text-align:right">
+        <div class="badge" id="badge">Waiting</div>
+        <div class="where" id="srv"></div>
+      </div>
+    </div>
+    <canvas id="chart" width="1400" height="300"></canvas>
+    <div class="grid">
+      <div class="stat"><span>Average</span><b id="avg">--</b></div>
+      <div class="stat"><span>Best</span><b id="min">--</b></div>
+      <div class="stat"><span>Worst</span><b id="max">--</b></div>
+      <div class="stat"><span>Jitter</span><b id="jit">--</b></div>
+      <div class="stat"><span>Lost</span><b id="lost">0</b></div>
+      <div class="stat"><span>Tests</span><b id="count">0</b></div>
+    </div>
+  </div>
 
-  <script>
-    // Function to fetch ping time from server
-    function fetchAndUpdatePingTime() {
-      fetch('/ping')
-        .then(response => response.json())
-        .then(data => {
-          const pingTime = data.ping;
-          // Initialize and update the odometer with the ping time
-          const odometer = new Odometer({
-            el: document.getElementById('pingTime'),
-            value: 0, // Initial value
-            format: '(,ddd)', // Odometer format for thousand separators
-            theme: 'default' // Theme for the odometer
-          });
-          odometer.update(pingTime); // Update the odometer with the ping time
-        })
-        .catch(error => {
-          console.error('Error fetching ping time:', error);
-          document.getElementById('pingTime').textContent = 'Error fetching ping';
-        });
+  <div class="card">
+    <div class="controls">
+      <button class="primary" id="toggle">Pause</button>
+      <label class="note">Test every
+        <select id="every"><option value="500">0.5 s</option><option value="1000" selected>1 s</option><option value="2000">2 s</option><option value="5000">5 s</option></select>
+      </label>
+      <button id="reset">Start over</button>
+      <button id="copy">Copy results</button>
+    </div>
+    <p class="note legend" style="margin:14px 0 0">
+      <span><i class="dot" style="background:var(--good)"></i>under 50 ms: great</span>
+      <span><i class="dot" style="background:var(--ok)"></i>under 120 ms: good</span>
+      <span><i class="dot" style="background:var(--slow)"></i>under 250 ms: slow</span>
+      <span><i class="dot" style="background:var(--bad)"></i>more: bad or lost</span>
+    </p>
+    <p class="note" style="margin:8px 0 0">Jitter is how much the ping jumps around from one test to the next. For streaming, a low and steady number matters more than a very low one. A test counts as lost if the server doesn't answer within 3 seconds.</p>
+  </div>
+</div>
+
+<script>
+(function () {
+  var MAX = 120, TIMEOUT = 3000;
+  var samples = [], sent = 0, lost = 0, timer = null, paused = false, busy = false;
+  var $ = function (id) { return document.getElementById(id); };
+  var host = location.hostname, tunnel = /trycloudflare[.]com$/i.test(host);
+  var local = /^(localhost|127[.]|[[]::1[]]|::1)/.test(host);
+  $('where').textContent = (tunnel ? 'Through your public tunnel address (' : local ? 'On this PC (' : 'Over the network (') + host + ')';
+
+  function color(ms) { return ms == null ? 'var(--bad)' : ms < 50 ? 'var(--good)' : ms < 120 ? 'var(--ok)' : ms < 250 ? 'var(--slow)' : 'var(--bad)'; }
+  function label(ms) { return ms == null ? 'Lost' : ms < 50 ? 'Great' : ms < 120 ? 'Good' : ms < 250 ? 'Slow' : 'Bad'; }
+
+  function stats() {
+    var ok = samples.filter(function (s) { return s != null; });
+    if (!ok.length) return null;
+    var sum = ok.reduce(function (a, b) { return a + b; }, 0), j = 0;
+    for (var i = 1; i < ok.length; i++) j += Math.abs(ok[i] - ok[i - 1]);
+    return { avg: sum / ok.length, min: Math.min.apply(null, ok), max: Math.max.apply(null, ok), jit: ok.length > 1 ? j / (ok.length - 1) : 0 };
+  }
+  function fmt(v) { return v == null ? '--' : (v < 10 ? v.toFixed(1) : Math.round(v)) + ' ms'; }
+
+  function draw() {
+    var c = $('chart'), g = c.getContext('2d'), w = c.width, h = c.height;
+    g.clearRect(0, 0, w, h);
+    var ok = samples.filter(function (s) { return s != null; });
+    var top = Math.max(60, Math.min(1000, ok.length ? Math.max.apply(null, ok) * 1.25 : 60));
+    g.strokeStyle = '#2a2f3a'; g.lineWidth = 1; g.fillStyle = '#9aa3b5'; g.font = '20px sans-serif';
+    [0, .5, 1].forEach(function (f) { var y = h - 24 - f * (h - 40); g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); g.fillText(Math.round(top * f) + ' ms', 6, y - 5); });
+    var step = w / (MAX - 1), off = (MAX - samples.length) * step;
+    g.lineWidth = 3; g.lineJoin = 'round';
+    for (var i = 0; i < samples.length; i++) {
+      var s = samples[i], x = off + i * step;
+      if (s == null) { g.fillStyle = '#ff5d5d'; g.fillRect(x - 3, h - 30, 6, 16); continue; }
+      var y = h - 24 - Math.min(s / top, 1) * (h - 40);
+      var p = samples[i - 1];
+      if (i > 0 && p != null) { var py = h - 24 - Math.min(p / top, 1) * (h - 40); g.strokeStyle = '#6c6cff'; g.beginPath(); g.moveTo(x - step, py); g.lineTo(x, y); g.stroke(); }
+      g.fillStyle = s < 50 ? '#3ddc84' : s < 120 ? '#ffd24d' : s < 250 ? '#ff9f43' : '#ff5d5d';
+      g.beginPath(); g.arc(x, y, 4, 0, 6.3); g.fill();
     }
+  }
 
-    // Fetch and update ping time initially on page load
-    fetchAndUpdatePingTime();
+  function render() {
+    var last = samples.length ? samples[samples.length - 1] : undefined, st = stats();
+    $('now').textContent = last == null ? '--' : (last < 10 ? last.toFixed(1) : Math.round(last));
+    $('now').style.color = last === undefined ? '' : color(last);
+    $('badge').textContent = last === undefined ? 'Waiting' : label(last);
+    $('badge').style.color = last === undefined ? '' : color(last);
+    $('avg').textContent = st ? fmt(st.avg) : '--'; $('min').textContent = st ? fmt(st.min) : '--';
+    $('max').textContent = st ? fmt(st.max) : '--'; $('jit').textContent = st ? fmt(st.jit) : '--';
+    $('lost').textContent = lost + (sent ? ' (' + Math.round(lost * 100 / sent) + '%)' : ''); $('count').textContent = sent;
+    draw();
+  }
 
-    // Function to fetch ping time every 2100 milliseconds
-    setInterval(fetchAndUpdatePingTime, 2100);
-  </script>
+  function once() {
+    if (busy) return; busy = true; sent++;
+    var ctrl = new AbortController(), to = setTimeout(function () { ctrl.abort(); }, TIMEOUT), t0 = performance.now();
+    fetch('ping?t=' + Date.now(), { cache: 'no-store', signal: ctrl.signal })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (d) {
+        var ms = performance.now() - t0; clearTimeout(to);
+        samples.push(ms); if (samples.length > MAX) samples.shift();
+        if (d && d.uptimeSec != null) { var s = d.uptimeSec, dd = Math.floor(s / 86400), hh = Math.floor(s % 86400 / 3600), mm = Math.floor(s % 3600 / 60); $('srv').textContent = 'Server running for ' + (dd ? dd + 'd ' : '') + hh + 'h ' + mm + 'm'; }
+      })
+      .catch(function () { clearTimeout(to); lost++; samples.push(null); if (samples.length > MAX) samples.shift(); $('srv').textContent = 'The server is not answering'; })
+      .then(function () { busy = false; render(); });
+  }
+  function start() { clearInterval(timer); timer = setInterval(function () { if (!paused) once(); }, Number($('every').value)); }
+
+  $('toggle').onclick = function () { paused = !paused; this.textContent = paused ? 'Resume' : 'Pause'; };
+  $('every').onchange = start;
+  $('reset').onclick = function () { samples = []; sent = 0; lost = 0; render(); };
+  $('copy').onclick = function () {
+    var st = stats(), t = 'FYSC ping (' + host + '): ' + (st ? 'avg ' + fmt(st.avg) + ', best ' + fmt(st.min) + ', worst ' + fmt(st.max) + ', jitter ' + fmt(st.jit) : 'no answers') + ', lost ' + lost + ' of ' + sent;
+    var b = this;
+    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { b.textContent = 'Copied'; }, function () { prompt('Copy this:', t); }).then(function () { setTimeout(function () { b.textContent = 'Copy results'; }, 1500); });
+  };
+  render(); once(); start();
+})();
+</script>
 </body>
 </html>

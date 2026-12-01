@@ -35,6 +35,7 @@
       v('--card-up', st.gainColor); v('--card-down', st.loseColor);
       v('--rank-color', st.rankColor); v('--title', st.titleColor);
       if (st.pageBg) css.push('html, body { background-color: ' + st.pageBg + ' !important; }');
+      if (st.glowColor) css.push('.frame { background: radial-gradient(ellipse at top left, ' + st.glowColor + ' 0%, var(--frame-bg) 55%) !important; }');
       if (st.bgVideoOpacity !== undefined) css.push('.frame-video { opacity: ' + (st.bgVideoOpacity / 100) + '; }');
       if (st.bgImage) css.push('html, body { background-image: url("' + st.bgImage + '") !important; background-size: cover !important; background-position: center !important; }');
       if (st.textColor) css.push('.chart-name { color: ' + st.textColor + '; }');
@@ -51,6 +52,40 @@
       if (st.countWeight) css.push('#frame .odometer { font-weight: ' + st.countWeight + ' !important; }');
       var hideSel = { ranks: '.chart-rank-box', images: '.chart-avatar-wrap', names: '.chart-name-text', counts: '#frame .chart-card .odometer', gains: '.daily-gain', graphs: '.rank-graph' };
       (st.hide || []).forEach(function (k) { if (hideSel[k]) css.push(hideSel[k] + ' { display: none !important; }'); });
+      // Text: font, size, weight, italic, case, spacing for the name, count and rank number (top 50 chart; optionally the fastest row and battle bar too)
+      if (st.text) {
+        var tsel = {
+          name: ['.chart-name'], count: ['#frame .chart-card .odometer'], rank: ['.chart-rank-text']
+        };
+        if (st.text.alsoFast) {
+          tsel.name.push('.fast-card .name', '.battle-name');
+          tsel.count.push('#frame .fast-card .odometer');
+          tsel.rank.push('.rank-text');
+        }
+        var gfonts = [];
+        ['name', 'count', 'rank'].forEach(function (part) {
+          var tp = st.text[part];
+          if (!tp) return;
+          var rule = [];
+          if (tp.font) {
+            rule.push("font-family: '" + tp.font + "', sans-serif !important");
+            if (gfonts.indexOf(tp.font) < 0) gfonts.push(tp.font);
+          }
+          if (tp.weight) rule.push('font-weight: ' + tp.weight + ' !important');
+          if (tp.italic) rule.push('font-style: italic !important');
+          if (tp.caseMode) rule.push('text-transform: ' + (tp.caseMode === 'upper' ? 'uppercase' : 'lowercase') + ' !important');
+          if (tp.spacing !== undefined) rule.push('letter-spacing: ' + tp.spacing + 'px !important');
+          if (tp.size) rule.push('zoom: ' + (tp.size / 100));
+          if (part === 'count') rule.push('font-variant-numeric: tabular-nums');
+          if (rule.length) css.push(tsel[part].join(', ') + ' { ' + rule.join('; ') + '; }');
+        });
+        gfonts.forEach(function (f) {
+          var l = document.createElement('link');
+          l.rel = 'stylesheet';
+          l.href = 'https://fonts.googleapis.com/css?family=' + encodeURIComponent(f).replace(/%20/g, '+') + ':100,200,300,400,500,600,700,800,900&display=swap';
+          document.head.appendChild(l);
+        });
+      }
       if (st.customCss) css.push(st.customCss);
       if (css.length) {
         var styleEl = document.createElement('style');
@@ -245,7 +280,8 @@
       height: 1080px;
       box-sizing: border-box;
       padding: 12px 10px;
-      background: radial-gradient(ellipse at top left, var(--frame-glow) 0%, var(--frame-bg) 55%);
+      /* flat by default; Scene settings > Style > Corner glow colour adds the old top-left glow back */
+      background: var(--frame-bg);
       transform-origin: top left;
       display: flex;
       flex-direction: column;

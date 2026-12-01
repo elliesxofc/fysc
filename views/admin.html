@@ -260,7 +260,16 @@
 
   <div class="scene-group">Style <span class="hint">(colours, shapes and what to hide on the chart)</span></div>
   <p class="hint">Leave a colour unticked or a box empty to keep the normal look. Changes show after you save and refresh the scene.</p>
+  <div class="scene-grid">
+    <div class="field"><label class="field-label" for="presetSel">Preset <span class="hint">(a ready-made look to start from)</span></label>
+      <div class="color-row"><select id="presetSel"></select><button class="btn ghost" type="button" id="presetApply">Use this preset</button></div></div>
+  </div>
+  <p class="hint" id="presetNote">A preset fills in the colours, shapes and text settings below (your background picture, video and custom CSS stay). Press <b>Save scene settings</b> to keep it.</p>
   <div class="scene-grid" id="styleGrid"></div>
+  <div class="scene-group">Text <span class="hint">(font, size and more for the channel name, the count and the rank number)</span></div>
+  <div class="scene-grid" id="textGrid"></div>
+  <div class="scene-grid"><div class="field wide"><label class="switch"><input type="checkbox" id="tx-alsoFast"> Also use these text settings on the fastest-growing row and the battle bar</label></div></div>
+  <datalist id="fontList"><option value="Outfit"><option value="Inter"><option value="Roboto"><option value="Montserrat"><option value="Poppins"><option value="Nunito"><option value="Open Sans"><option value="Lato"><option value="Rubik"><option value="Space Grotesk"><option value="Oswald"><option value="Bebas Neue"><option value="Orbitron"><option value="Press Start 2P"><option value="Pacifico"><option value="Lobster"><option value="Anton"><option value="Barlow"></datalist>
   <div class="scene-grid">
     <div class="field wide"><label class="field-label">Hide parts of the cards</label><div class="hide-row" id="styleHide"></div></div>
     <div class="field wide"><label class="field-label" for="st-bgImage">Background picture <span class="hint">(address of an image; empty = none)</span></label><input type="text" id="st-bgImage" maxlength="300" placeholder="https://... or /themes/mybackground.png"></div>
@@ -505,7 +514,7 @@
   $id('fxReset').addEventListener('click', () => { renderEffects({}); $id('sc-effectScale').value = 1; ok('Effects reset', 'Press Save to keep it.'); });
   $id('sc-loadingDim').addEventListener('input', () => { $id('sc-loadingDimVal').textContent = $id('sc-loadingDim').value; });
   // ---- Style (modelled on lcedit.com/top50's Styling and Design tabs) ----
-  const ST_COLORS = [['pageBg', 'Background colour', '#000000'], ['cardBg', 'Card background', '#222222'], ['cardBorder', 'Card border colour', '#ffffff'], ['avatarBorder', 'Picture border colour', '#ffffff'],
+  const ST_COLORS = [['pageBg', 'Background colour', '#000000'], ['glowColor', 'Corner glow colour (top left)', '#000000'], ['cardBg', 'Card background', '#222222'], ['cardBorder', 'Card border colour', '#ffffff'], ['avatarBorder', 'Picture border colour', '#ffffff'],
     ['textColor', 'Name text colour', '#ffffff'], ['countColor', 'Count colour', '#ffffff'], ['rankColor', 'Rank number colour', '#eaeaea'], ['titleColor', 'Title colour', '#ffffff'],
     ['gainColor', 'Count gain colour', '#4ff09a'], ['loseColor', 'Count lose colour', '#ff8a8a']];
   const ST_NUMS = [['cardRadius', 'Card roundness (0-100)', 0, 100], ['imageRadius', 'Picture roundness (0-50 %)', 0, 50], ['cardBorderWidth', 'Card border width (0-10 px)', 0, 10], ['bgVideoOpacity', 'Background video brightness (0-100 %)', 0, 100]];
@@ -521,6 +530,57 @@
     grid.innerHTML = h;
     $id('styleHide').innerHTML = ST_HIDE.map(x => '<label class="switch"><input type="checkbox" id="st-hide-' + x[0] + '"> ' + x[1] + '</label>').join('');
   })();
+  // Text settings per part (name, count, rank number)
+  const TX_PARTS = [['name', 'Channel name'], ['count', 'Count (the numbers)'], ['rank', 'Rank number']];
+  const TX_WEIGHTS = [['', 'Normal'], ['100', 'Thin'], ['200', 'Extra Light'], ['300', 'Light'], ['400', 'Regular'], ['500', 'Medium'], ['600', 'Semibold'], ['700', 'Bold'], ['800', 'Extra Bold'], ['900', 'Black']];
+  (function buildText() {
+    let h = '';
+    TX_PARTS.forEach(p => {
+      h += '<div class="field wide"><label class="field-label">' + p[1] + '</label><div class="scene-grid" style="gap:8px 12px">' +
+        '<div class="field"><label class="field-label" for="tx-' + p[0] + '-font">Font <span class="hint">(any Google font)</span></label><input type="text" list="fontList" id="tx-' + p[0] + '-font" maxlength="40" placeholder="normal"></div>' +
+        '<div class="field"><label class="field-label" for="tx-' + p[0] + '-size">Size (30-250 %)</label><input type="number" id="tx-' + p[0] + '-size" min="30" max="250" step="5" placeholder="100"></div>' +
+        '<div class="field"><label class="field-label" for="tx-' + p[0] + '-weight">Weight</label><select id="tx-' + p[0] + '-weight">' + TX_WEIGHTS.map(w => '<option value="' + w[0] + '">' + w[1] + '</option>').join('') + '</select></div>' +
+        '<div class="field"><label class="field-label" for="tx-' + p[0] + '-caseMode">Letters</label><select id="tx-' + p[0] + '-caseMode"><option value="">Normal</option><option value="upper">UPPERCASE</option><option value="lower">lowercase</option></select></div>' +
+        '<div class="field"><label class="field-label" for="tx-' + p[0] + '-spacing">Letter spacing (px)</label><input type="number" id="tx-' + p[0] + '-spacing" min="-5" max="20" step="0.5" placeholder="0"></div>' +
+        '<div class="field"><label class="field-label">Slant</label><label class="switch"><input type="checkbox" id="tx-' + p[0] + '-italic"> Italic</label></div>' +
+        '</div></div>';
+    });
+    $id('textGrid').innerHTML = h;
+  })();
+  function readText() {
+    const tx = {};
+    TX_PARTS.forEach(p => {
+      const t = {}, g = k => $id('tx-' + p[0] + '-' + k);
+      if (g('font').value.trim()) t.font = g('font').value.trim();
+      if (g('size').value !== '') t.size = Number(g('size').value);
+      if (g('weight').value) t.weight = g('weight').value;
+      if (g('caseMode').value) t.caseMode = g('caseMode').value;
+      if (g('spacing').value !== '') t.spacing = Number(g('spacing').value);
+      if (g('italic').checked) t.italic = true;
+      if (Object.keys(t).length) tx[p[0]] = t;
+    });
+    if ($id('tx-alsoFast').checked) tx.alsoFast = true;
+    return tx;
+  }
+  function fillText(tx) {
+    tx = tx || {};
+    TX_PARTS.forEach(p => {
+      const t = tx[p[0]] || {}, g = k => $id('tx-' + p[0] + '-' + k);
+      g('font').value = t.font || ''; g('size').value = t.size === undefined ? '' : t.size; g('weight').value = t.weight || '';
+      g('caseMode').value = t.caseMode || ''; g('spacing').value = t.spacing === undefined ? '' : t.spacing; g('italic').checked = !!t.italic;
+    });
+    $id('tx-alsoFast').checked = !!tx.alsoFast;
+  }
+  // Presets: ready-made looks. They replace the colours, shapes and text; the background picture, video and custom CSS stay.
+  const PRESETS = {"Normal (default look)":{},"Clean dark":{"cardBg":"#14161c","cardBorder":"#2a2f3a","cardBorderWidth":1,"cardRadius":30,"textColor":"#e8ecf5","countColor":"#ffffff","rankColor":"#9aa3b5","text":{"name":{"font":"Inter","weight":"500"},"count":{"font":"Inter","weight":"700"},"rank":{"font":"Inter","weight":"600"}}},"Neon":{"pageBg":"#050014","glowColor":"#220055","cardBg":"#0b0626","cardBorder":"#00f0ff","cardBorderWidth":2,"cardRadius":40,"textColor":"#7df9ff","countColor":"#ff4df0","rankColor":"#00f0ff","titleColor":"#ffffff","gainColor":"#39ff88","loseColor":"#ff4d6d","text":{"name":{"font":"Space Grotesk","weight":"500","caseMode":"upper","spacing":1},"count":{"font":"Space Grotesk","weight":"700"},"rank":{"font":"Space Grotesk","weight":"700"}}},"Retro":{"pageBg":"#1a1006","cardBg":"#2b1d0e","cardBorder":"#f4c430","cardBorderWidth":3,"cardRadius":8,"textColor":"#ffe8b0","countColor":"#ffd34d","rankColor":"#f4c430","titleColor":"#ffe8b0","text":{"name":{"font":"Oswald","weight":"400","caseMode":"upper","spacing":1.5},"count":{"font":"Oswald","weight":"600"},"rank":{"font":"Oswald","weight":"700"}}},"Minimal light":{"pageBg":"#f2f2f4","cardBg":"#ffffff","cardBorder":"#d6d6dc","cardBorderWidth":1,"cardRadius":25,"textColor":"#222222","countColor":"#111111","rankColor":"#555555","titleColor":"#222222","text":{"name":{"font":"Inter","weight":"500"},"count":{"font":"Inter","weight":"700"},"rank":{"font":"Inter","weight":"600"}}},"Bold":{"text":{"name":{"font":"Montserrat","weight":"800","caseMode":"upper"},"count":{"font":"Montserrat","weight":"900"},"rank":{"font":"Montserrat","weight":"900"}}},"Thin":{"text":{"name":{"font":"Outfit","weight":"200","spacing":0.5},"count":{"font":"Outfit","weight":"300"},"rank":{"font":"Outfit","weight":"200"}}},"Big counts":{"text":{"count":{"size":120,"weight":"800"},"name":{"size":90}}}};
+  (function buildPresets() { $id('presetSel').innerHTML = Object.keys(PRESETS).map(n => '<option>' + n + '</option>').join(''); })();
+  $id('presetApply').addEventListener('click', () => {
+    const keep = readStyle(), p = PRESETS[$id('presetSel').value] || {};
+    const next = Object.assign({}, p);
+    ['bgImage', 'bgVideo', 'bgVideoOpacity', 'customCss'].forEach(k => { if (keep[k] !== undefined) next[k] = keep[k]; });
+    fillStyle(next);
+    ok('Preset loaded', 'Press Save scene settings to keep it.');
+  });
   function readStyle() {
     const st = {};
     ST_COLORS.forEach(c => { if ($id('st-' + c[0] + '-on').checked) st[c[0]] = $id('st-' + c[0]).value; });
@@ -530,6 +590,7 @@
     if ($id('st-bgImage').value.trim()) st.bgImage = $id('st-bgImage').value.trim();
     if ($id('st-bgVideo').value.trim()) st.bgVideo = $id('st-bgVideo').value.trim();
     if ($id('st-customCss').value.trim()) st.customCss = $id('st-customCss').value;
+    const tx = readText(); if (Object.keys(tx).length) st.text = tx;
     return st;
   }
   function fillStyle(st) {
@@ -541,6 +602,7 @@
     $id('st-bgImage').value = st.bgImage || '';
     $id('st-bgVideo').value = st.bgVideo || '';
     $id('st-customCss').value = st.customCss || '';
+    fillText(st.text);
   }
   $id('styleReset').addEventListener('click', () => { fillStyle({}); ok('Style reset', 'Press Save to keep it.'); });
   // picking a colour ticks its "use" box
