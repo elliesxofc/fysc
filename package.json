@@ -4,6 +4,7 @@
   "description": "HEXZD FYSC - fake YouTube subscriber count server",
   "main": "server.js",
   "scripts": {
+    "setup": "node setup.js",
     "start": "node server.js",
     "live": "node tunnel.js --with-server",
     "tunnel": "node tunnel.js",
@@ -20,20 +21,18 @@
     "cors": "^2.8.5",
     "discord.js": "^14.28.0",
     "express": "^4.18.1",
-    "fastify": "^4.24.3",
-    "fastify-express": "^0.4.0",
-    "gamedig": "^4.0.6",
-    "humanoid-js": "^1.0.1",
     "jsonwebtoken": "^9.0.2",
     "limdu": "^1.0.0",
-    "minecraft-server-util": "^5.4.0",
     "random-forest-classifier": "^0.6.0",
     "request": "^2.88.2",
     "softmax": "^3.0.1",
-    "synaptic": "^1.1.4",
+    "synaptic": "^1.1.4"
+  },
+  "optionalDependencies": {
     "tiktok-scraper": "^1.4.36",
-    "tiktok-signature": "^1.7.3",
-    "youtubei.js": "^18.0.0",
-    "yt-channel-info": "^3.2.1"
+    "humanoid-js": "^1.0.1"
+  },
+  "engines": {
+    "node": ">=18"
   }
 }

@@ -420,7 +420,7 @@ function makeid(length) {
 }
 function verifyKeyFinder() {
 	var newVKey = "verify_"+makeid(36);
-	const TikTokScraper = require('tiktok-scraper');
+	let TikTokScraper; try { TikTokScraper = require('tiktok-scraper'); } catch (e) { return; } // optional package
 	// User feed by username
 (async () => {
     try {
@@ -7830,7 +7830,7 @@ function UpdateDaemonTT3() {
     if(!e.userId) return;
     var url = 'https://www.noxinfluencer.com/ws/mobile/tiktok/trend/'+e.userId +'?type=increase&dimension=sub&interval=daily&window=100';
     console.log(url);
-    const Humanoid = require("humanoid-js");
+    let Humanoid; try { Humanoid = require("humanoid-js"); } catch (e) { console.log("[TikTok estimate] humanoid-js is not installed (optional) -- skipped"); return; }
     let humanoid = new Humanoid();
     humanoid.get(url)
     .then(res => {
@@ -7862,7 +7862,7 @@ function UpdateDaemonTT3() {
     //console.log(e);
     var url = 'https://www.noxinfluencer.com/ws/mobile/trend/'+e.cid+'?type=total&dimension=sub&interval=daily&window=100';
     console.log(url);
-    const Humanoid = require("humanoid-js");
+    let Humanoid; try { Humanoid = require("humanoid-js"); } catch (e) { console.log("[TikTok estimate] humanoid-js is not installed (optional) -- skipped"); return; }
     let humanoid = new Humanoid();
     humanoid.get(url)
     .then(res => {

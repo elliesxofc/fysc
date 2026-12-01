@@ -6,7 +6,7 @@ This is a open-sourced project for HEXZD FYSC, this can be used for everyone to 
 
 • Open the terminal in the `fysc` folder.
 
-• Install the required node module files from *npm* using the command: `npm i`.
+• **Windows: double-click `setup.bat`.** It installs Node.js if it's missing, installs the node modules, offers to install cloudflared, and can start FYSC for you. (Any system: `npm run setup`, or just `npm i`.) You don't need Python or Visual Studio — the two old TikTok packages that need them are optional, and FYSC runs fine without them.
 
 • Run `npm run live` to start FYSC **and** put it on the internet (needs cloudflared, see below), or `npm start` to run it only on your PC. The first start creates your own data and settings files (they are not part of the repo, see below).
 
