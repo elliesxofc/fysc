@@ -5,7 +5,8 @@
 //   1. Node.js 18 or newer
 //   2. the node modules (npm install) -- no Python or Visual Studio needed
 //   3. cloudflared (only needed for "npm run live")
-//   4. start FYSC
+//   4. example channels (optional, only if you have no channel data yet)
+//   5. start FYSC
 'use strict';
 const { spawnSync } = require('child_process');
 const fs = require('fs');
@@ -73,7 +74,21 @@ function ask(q) {
     warn(process.platform === 'darwin' ? 'brew install cloudflared' : 'https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/');
   }
 
-  // 4) start
+  // 4) example channels (only when there is no channel data yet -- never overwrites yours)
+  step('4. Example channels');
+  const DATA = path.join(__dirname, 'fakecounts_data.json');
+  const EXAMPLE = path.join(__dirname, 'fakecounts_data.example.json');
+  if (fs.existsSync(DATA)) ok('you already have channel data (fakecounts_data.json) -- left as it is');
+  else if (!fs.existsSync(EXAMPLE)) warn('fakecounts_data.example.json is missing -- FYSC starts with no channels');
+  else {
+    const a = await ask('  Start with 6 example channels, so the pages are not empty? [y/N] ');
+    if (a.startsWith('y')) {
+      fs.copyFileSync(EXAMPLE, DATA, fs.constants.COPYFILE_EXCL);
+      ok('added the example channels (remove them later on the admin page, or delete fakecounts_data.json to start empty)');
+    } else ok('starting with no channels -- they appear as your chat uses the commands');
+  }
+
+  // 5) start
   step('Done! FYSC is ready.');
   console.log('  npm run live  -> start FYSC and put it on the internet (Nightbot)');
   console.log('  npm start     -> start FYSC only on this PC');

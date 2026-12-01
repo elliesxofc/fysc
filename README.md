@@ -98,6 +98,14 @@ These are made on the first start and are in `.gitignore`, so your season's data
 
 Back these up before you move to another PC.
 
+## Example channels
+A new download starts with **no channels** — they appear as your chat uses the commands. To see how the pages look first, use the 6 made-up channels in `fakecounts_data.example.json`:
+
+- `setup.bat` asks if you want them (only when you don't have a `fakecounts_data.json` yet), or
+- do it yourself: with FYSC stopped, copy `fakecounts_data.example.json` and rename the copy to `fakecounts_data.json`.
+
+Don't do this if you already have a `fakecounts_data.json` — it would replace your channels. To go back to empty, stop FYSC and delete `fakecounts_data.json`.
+
 # Optional settings
 • `alertConfig.json` — `{ "discordWebhookUrl": "..." }` posts crash alerts to a Discord channel.
 
