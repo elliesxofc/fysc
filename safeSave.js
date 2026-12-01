@@ -109,7 +109,7 @@ function setSaveObserver(fn) {
 // contents to fullPath + '.bak', then atomically renames the temp file
 // into place. Also refuses the write outright if it would replace a
 // substantial existing file with near-empty content.
-function safeSaveJson(fullPath, jsonObj, callerOnDone) {
+function saveNow(fullPath, jsonObj, callerOnDone) {
   const jsonContent = JSON.stringify(jsonObj);
   const tmpPath = fullPath + '.tmp';
   const bakPath = fullPath + '.bak';
@@ -200,6 +200,27 @@ function loadJsonWithFallback(fullPath) {
     return parsed;
   }
   throw new Error(`[safeSave] ${fullPath}: primary, .bak and all ${candidates.length - 2} snapshots are unreadable -- nothing to recover`);
+}
+
+// One save at a time per file. A save that comes in while one is running waits;
+// if several wait, only the newest data is written (once) and all their callbacks
+// get that result. Saves of different files still run side by side.
+const saving = {};
+function safeSaveJson(fullPath, jsonObj, callerOnDone) {
+  const running = saving[fullPath];
+  if (running) {
+    if (!running.next) running.next = { obj: jsonObj, callbacks: [] };
+    else running.next.obj = jsonObj;
+    if (callerOnDone) running.next.callbacks.push(callerOnDone);
+    return;
+  }
+  saving[fullPath] = { next: null };
+  saveNow(fullPath, jsonObj, (err) => {
+    const next = saving[fullPath].next;
+    delete saving[fullPath];
+    if (callerOnDone) { try { callerOnDone(err); } catch (cbErr) { console.error('[safeSave] save callback threw:', cbErr); } }
+    if (next) safeSaveJson(fullPath, next.obj, (err2) => next.callbacks.forEach((cb) => cb(err2)));
+  });
 }
 
 module.exports = { safeSaveJson, loadJsonWithFallback, setSaveObserver };

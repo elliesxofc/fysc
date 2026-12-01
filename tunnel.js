@@ -94,29 +94,52 @@ process.on('SIGTERM', () => shutdown(0));
     target = startProxy({ port: PORT }).port;
     if (!WITH_SERVER) console.log('[tunnel] If the server was started before proxySecret.txt existed, restart it once so it only accepts the proxy on its website routes.');
   }
-  clearState();
-  const cf = spawn(cloudflared, ['tunnel', '--no-autoupdate', '--url', 'http://127.0.0.1:' + target], { stdio: ['ignore', 'pipe', 'pipe'] });
-  children.push(cf);
-  let url = null;
-  const onData = chunk => {
-    const text = String(chunk);
-    if (!url) {
-      const m = text.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/i);
-      if (m) {
-        url = m[0];
-        fs.writeFileSync(STATE_FILE, JSON.stringify({ url, pid: process.pid, port: PORT, startedAt: new Date().toISOString() }, null, 2));
-        console.log('\n==============================================================');
-        console.log('  Your FYSC server is live at:  ' + url);
-        console.log('  Commands for Nightbot:        http://localhost:' + PORT + '/commands.html');
-        console.log('  (copy them again after every restart -- the address changes)');
-        if (USE_PROXY) console.log('  Admin pages and saving only work on this PC (built-in proxy).');
-        console.log('==============================================================\n');
+  // cloudflared is restarted when it stops, so a Cloudflare hiccup doesn't take the server down.
+  // 429 = Cloudflare is limiting how many quick tunnels this internet connection can start
+  // (too many in a short time); waiting a bit fixes it.
+  const RETRY_WAIT_S = [20, 40, 60, 120, 300];
+  let failsInARow = 0;
+  function startTunnel() {
+    clearState();
+    const cf = spawn(cloudflared, ['tunnel', '--no-autoupdate', '--url', 'http://127.0.0.1:' + target], { stdio: ['ignore', 'pipe', 'pipe'] });
+    children.push(cf);
+    let url = null, rateLimited = false, configProblem = false;
+    const onData = chunk => {
+      const text = String(chunk);
+      if (/status 429|Too Many Requests/i.test(text)) rateLimited = true;
+      if (/config\.ya?ml/i.test(text) && /(error|failed|not supported)/i.test(text)) configProblem = true;
+      if (!url) {
+        const m = text.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/i);
+        if (m && !/api\.trycloudflare\.com/i.test(m[0])) {
+          url = m[0];
+          failsInARow = 0;
+          fs.writeFileSync(STATE_FILE, JSON.stringify({ url, pid: process.pid, port: PORT, startedAt: new Date().toISOString() }, null, 2));
+          console.log('\n==============================================================');
+          console.log('  Your FYSC server is live at:  ' + url);
+          console.log('  Commands for Nightbot:        http://localhost:' + PORT + '/commands.html');
+          console.log('  (copy them again after every restart -- the address changes)');
+          if (USE_PROXY) console.log('  Admin pages and saving only work on this PC (built-in proxy).');
+          console.log('==============================================================\n');
+        }
       }
-    }
-    if (/ERR|error/i.test(text) && !/Thank you for trying Cloudflare Tunnel/.test(text)) process.stderr.write('[cloudflared] ' + text);
-  };
-  cf.stdout.on('data', onData);
-  cf.stderr.on('data', onData);
-  cf.on('exit', code => { console.log('[tunnel] cloudflared stopped (code ' + code + ').'); shutdown(code || 0); });
-  setTimeout(() => { if (!url) console.log('[tunnel] Still waiting for Cloudflare to give an address... (check your internet connection)'); }, 30000);
+      if (/ERR|error/i.test(text) && !/Thank you for trying Cloudflare Tunnel/.test(text)) process.stderr.write('[cloudflared] ' + text);
+    };
+    cf.stdout.on('data', onData);
+    cf.stderr.on('data', onData);
+    const waitNote = setTimeout(() => { if (!url) console.log('[tunnel] Still waiting for Cloudflare to give an address... (check your internet connection)'); }, 30000);
+    cf.on('exit', code => {
+      clearTimeout(waitNote);
+      children.splice(children.indexOf(cf), 1);
+      clearState();
+      if (!url) failsInARow++;
+      const wait = RETRY_WAIT_S[Math.min(failsInARow, RETRY_WAIT_S.length) - 1] || 5;
+      console.log('\n[tunnel] cloudflared stopped (code ' + code + ')' + (url ? ' -- the address ' + url + ' no longer works.' : '.'));
+      if (rateLimited) console.log('[tunnel] Cloudflare says too many quick tunnels were started from your internet in a short time (429). That clears up by itself after a few minutes.');
+      if (configProblem) console.log('[tunnel] cloudflared found a config.yml in your .cloudflared folder (in your user folder). Quick tunnels don\'t work with one: rename it (for example to config.yml.off) and it will work.');
+      if (WITH_SERVER) console.log('[tunnel] FYSC itself keeps running on http://localhost:' + PORT + ' -- only the internet address is down.');
+      console.log('[tunnel] Trying again in ' + wait + ' seconds... (Ctrl+C to stop)\n');
+      setTimeout(startTunnel, wait * 1000);
+    });
+  }
+  startTunnel();
 })();
