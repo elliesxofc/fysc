@@ -4,7 +4,7 @@
 //   internet -> cloudflared tunnel -> proxy.js (PROXY_PORT, default 3334) -> server.js (PORT, default 3333)
 //
 // What it does:
-//   * Admin actions (admin panel, commands.html saving, set subs/growth, merges, announcements...)
+//   * Admin actions (admin panel, commands.html saving, scene settings, set subs/growth, merges, announcements...)
 //     only work from this PC, never through the tunnel -- and admin password headers coming from the
 //     internet are thrown away, so nobody can guess your admin password from outside.
 //   * Old routes that change data without any password (like /insaneboost) are blocked from the internet.
@@ -51,7 +51,7 @@ const ADMIN_ANY = [
   /^\/removeChannel\//,   // (/refresh stays open: the !refresh Nightbot command uses it)
 ];
 const ADMIN_POST = [
-  /^\/api\/commands$/, /^\/channel\/postAudit$/, /^\/api\/public\/fakecounts\/postSubGain$/,
+  /^\/api\/commands$/, /^\/api\/scene$/, /^\/channel\/postAudit$/, /^\/api\/public\/fakecounts\/postSubGain$/,
   /^\/announcement(\/schedule(\/cancel)?)?$/, /^\/perfConfig$/, /^\/effectEvent$/,
 ];
 // Old routes that change data with no password at all, or private data: never from the internet.

@@ -5834,6 +5834,69 @@ app.get('/api/tunnel', function (req, res) {
   res.json({ url: null });
 });
 
+// ---- Scene settings (scene_main.html) ----
+// The season text, title, host and Christmas dates, edited in admin.html (Scene settings)
+// and saved in scene.json. scene_main.html reads them from /api/scene when it loads.
+var SCENE_FILE = path.join(__dirname, 'scene.json');
+var SCENE_DEFAULTS = {
+  tabTitle: 'FYSC Season 1', titleBold: 'FAKING YOUR', titleRest: 'SUB COUNTS',
+  liveTag: 'LIVE INTERACTIVE STREAM', season: 'SEASON 1', website: 'tnstats.dev', host: 'tnstats',
+  tagSeconds: 10, christmas: 'auto', christmasStart: '12-01', christmasEnd: '01-06'
+};
+var SCENE_TEXT = ['tabTitle', 'titleBold', 'titleRest', 'liveTag', 'season', 'website', 'host'];
+function validDay(s) {
+  var m = /^(\d\d)-(\d\d)$/.exec(s || '');
+  if (!m) return false;
+  var mo = Number(m[1]), d = Number(m[2]);
+  return mo >= 1 && mo <= 12 && d >= 1 && d <= [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][mo - 1];
+}
+// Returns the cleaned settings, or an error message.
+function cleanScene(o) {
+  if (!o || typeof o !== 'object') return 'No settings were sent.';
+  var out = {};
+  for (var i = 0; i < SCENE_TEXT.length; i++) {
+    var k = SCENE_TEXT[i], v = o[k] === undefined ? SCENE_DEFAULTS[k] : o[k];
+    if (typeof v !== 'string') return 'The ' + k + ' must be text.';
+    v = v.replace(/[\r\n\t]+/g, ' ').trim();
+    if (v.length > 60) return 'The ' + k + ' can be at most 60 characters.';
+    out[k] = v;
+  }
+  var secs = Number(o.tagSeconds === undefined ? SCENE_DEFAULTS.tagSeconds : o.tagSeconds);
+  if (!isFinite(secs) || secs < 3 || secs > 120) return 'The tag time must be 3 to 120 seconds.';
+  out.tagSeconds = Math.round(secs);
+  out.christmas = o.christmas === undefined ? SCENE_DEFAULTS.christmas : o.christmas;
+  if (['auto', 'on', 'off'].indexOf(out.christmas) < 0) return 'Christmas must be auto, on or off.';
+  out.christmasStart = o.christmasStart === undefined ? SCENE_DEFAULTS.christmasStart : o.christmasStart;
+  out.christmasEnd = o.christmasEnd === undefined ? SCENE_DEFAULTS.christmasEnd : o.christmasEnd;
+  if (!validDay(out.christmasStart) || !validDay(out.christmasEnd)) return 'The Christmas dates must be real days (MM-DD).';
+  return out;
+}
+var SceneSettings = Object.assign({}, SCENE_DEFAULTS);
+(function loadScene() {
+  try {
+    var c = cleanScene(JSON.parse(fs.readFileSync(SCENE_FILE, 'utf8')));
+    if (typeof c === 'object') SceneSettings = c;
+    else console.log('[scene] scene.json: ' + c + ' -- using the defaults until it is saved again');
+  } catch (e) {
+    if (fs.existsSync(SCENE_FILE)) console.log('[scene] scene.json could not be read (' + e.message + ') -- using the defaults');
+  }
+})();
+app.get('/api/scene', function (req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ settings: SceneSettings, defaults: SCENE_DEFAULTS });
+});
+app.post('/api/scene', jsonParser, function (req, res) {
+  if (!hubAdminOk(req)) return res.status(401).json({ error: adminPassword() ? 'Wrong admin password.' : 'Set a password in admin_panel_secret.json first.' });
+  var c = cleanScene(req.body && req.body.settings);
+  if (typeof c === 'string') return res.status(400).json({ error: c });
+  var tmp = SCENE_FILE + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(c, null, 2));
+  fs.renameSync(tmp, SCENE_FILE);
+  SceneSettings = c;
+  console.log('[scene] settings saved from admin.html');
+  res.json({ ok: true, settings: c });
+});
+
 
 // Rejects unknown :type before the cooldown runs, so made-up types can't
 // bypass it or pile up entries in lastCommandUse.

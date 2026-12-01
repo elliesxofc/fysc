@@ -13,6 +13,17 @@
   <link rel="stylesheet" href="/themes/colored_2.css">
   <script src="/vendor/jquery-3.5.1.min.js"></script>
   <script>
+    // Scene settings from admin.html (saved in scene.json, served at
+    // /api/scene). Read before anything draws, so the page never shows
+    // the old text first. If the server can't answer, the defaults stay.
+    var SCENE = { christmas: 'auto', christmasStart: '12-01', christmasEnd: '01-06' };
+    try {
+      var sceneReq = new XMLHttpRequest();
+      sceneReq.open('GET', '/api/scene', false);
+      sceneReq.send();
+      if (sceneReq.status === 200) SCENE = JSON.parse(sceneReq.responseText).settings || SCENE;
+    } catch (e) {}
+    if (SCENE.tabTitle) document.title = SCENE.tabTitle;
     // Theme: ?theme=dark (or ?theme=light) in the URL wins -- that's the
     // one to use for an OBS browser source. Otherwise the last choice made
     // with the D key. Runs before the body so the page never flashes the
@@ -46,14 +57,26 @@
     //    it off the next.
     // 2026-11-27: the season now runs December 1 through January 6
     // (Epiphany), across New Year's.
+    // Dates come from Scene settings as "MM-DD"; a season like 12-01 to
+    // 01-06 runs across New Year's.
+    function sceneDay(s, def) {
+      var m = /^(\d\d)-(\d\d)$/.exec(s || '') || /^(\d\d)-(\d\d)$/.exec(def);
+      return Number(m[1]) * 100 + Number(m[2]);
+    }
+    function xmasRange() { return [sceneDay(SCENE.christmasStart, '12-01'), sceneDay(SCENE.christmasEnd, '01-06')]; }
     function inXmasSeason(d) {
-      return d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6);
+      var t = (d.getMonth() + 1) * 100 + d.getDate(), r = xmasRange();
+      return r[0] <= r[1] ? (t >= r[0] && t <= r[1]) : (t >= r[0] || t <= r[1]);
     }
     // Names the current stretch of on or off time. The season is named after
     // the year its December is in, so it stays one period across New Year's;
     // the off stretch from January 7 belongs to that year's coming season.
     function xmasPeriod(d) {
-      if (inXmasSeason(d)) return 'xmas-' + (d.getMonth() === 0 ? d.getFullYear() - 1 : d.getFullYear());
+      if (inXmasSeason(d)) {
+        var r = xmasRange(), t = (d.getMonth() + 1) * 100 + d.getDate();
+        // the part after New Year's belongs to the season that started last year
+        return 'xmas-' + (r[0] > r[1] && t <= r[1] ? d.getFullYear() - 1 : d.getFullYear());
+      }
       return 'off-' + d.getFullYear();
     }
     function christmasWanted() {
@@ -66,6 +89,8 @@
         var saved = JSON.parse(localStorage.getItem('scene_main_christmas'));
         if (saved && saved.period === xmasPeriod(now)) return saved.on === true;
       } catch (e) {}
+      if (SCENE.christmas === 'on') return true;
+      if (SCENE.christmas === 'off') return false;
       return inXmasSeason(now);
     }
   </script>
@@ -2612,13 +2637,6 @@
             <span id="uptime"></span>
           </div>
         </div>
-      </div>
-      <!-- TN Clicker total (clicker.tnstats.dev), in the header's empty
-           stretch between the title and the stream stats (see
-           updateClicker). Hidden until the first count arrives. -->
-      <div class="clicker-widget" id="clicker-widget">
-        <span class="live-label clicker-label"><img class="clicker-icon" src="https://clicker.tnstats.dev/tnclicker.png" alt="" referrerpolicy="no-referrer">TN CLICKER</span>
-        <div class="stream-chip clicker-chip"><span class="stat-odo" id="stream-clicks"></span></div>
       </div>
       <div class="live-widgets">
         <div class="live-line">
@@ -5231,7 +5249,25 @@
     // the showing text's width (CSS slides it), so the clock after it moves
     // with it. Sized again once the fonts load, since the text widths
     // change then.
-    const TITLE_TAG_MS = 10000;
+    // Scene settings: the big title and the tag lines. A line left empty
+    // in the settings is taken out of the rotation.
+    (function applySceneText() {
+      if (!('season' in SCENE)) return; // server didn't answer -- keep what's in the page
+      var b = document.querySelector('.header .title > b');
+      if (b) {
+        b.textContent = SCENE.titleBold;
+        if (b.nextSibling && b.nextSibling.nodeType === 3) b.nextSibling.nodeValue = ' ' + SCENE.titleRest;
+      }
+      var tags = document.querySelectorAll('.title-tag > span');
+      tags[0].textContent = SCENE.liveTag || 'LIVE';
+      var seasonLine = [SCENE.season, SCENE.website].filter(Boolean).join(' \u00b7 ');
+      if (seasonLine) tags[1].textContent = seasonLine; else tags[1].remove();
+      if (SCENE.host) {
+        var host = tags[2].querySelector('.tag-host');
+        host.textContent = SCENE.host; host.setAttribute('data-text', SCENE.host);
+      } else tags[2].remove();
+    })();
+    const TITLE_TAG_MS = (Number(SCENE.tagSeconds) || 10) * 1000;
     // How long "tnstats" keeps its blue and white gradient once the host
     // line shows (see .tag-host).
     const TITLE_HOST_GLOW_MS = 2000;
@@ -5337,25 +5373,6 @@
         })
         .catch(() => { /* API blip -- keep the last numbers */ });
     }
-
-    // TN Clicker total from TN's site (its API allows any origin). Polled
-    // every 5 s; a failed poll keeps the last number.
-    const CLICKER_URL = 'https://clicker.tnstats.dev/api/count';
-    const CLICKER_MS = 5000;
-    // Shown with the same rolling odometer as the stream stats
-    // (setStreamStat -> #stream-clicks), so it rolls when the total changes.
-    function updateClicker() {
-      fetch(CLICKER_URL, { cache: 'no-store' })
-        .then(r => r.json())
-        .then(d => {
-          if (typeof d.count !== 'number' || isNaN(d.count)) return;
-          setStreamStat('clicks', d.count);
-          document.getElementById('clicker-widget').classList.add('is-ready');
-        })
-        .catch(() => { /* clicker site down -- keep the last number */ });
-    }
-    updateClicker();
-    setInterval(updateClicker, CLICKER_MS);
 
     // Stream PC: CPU and RAM from computerstats, running on the stream PC
     // (it updates CPU once a second).

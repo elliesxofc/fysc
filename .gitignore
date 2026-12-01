@@ -17,6 +17,8 @@ channelAuth.json
 approvedAdminChannels.json
 commands.json
 commands.json.tmp
+scene.json
+scene.json.tmp
 command_usage.json
 command_leaderboard.json
 admin_actions.json

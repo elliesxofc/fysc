@@ -75,6 +75,31 @@
   .toast b { display: block; font-size: 12px; margin-bottom: 2px; }
   .toast.ok b { color: var(--success); } .toast.err b { color: #ff8f8f; }
   @keyframes toastIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+  /* Scene settings */
+  .scene-card { margin-top: 20px; }
+  .scene-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .scene-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 16px; }
+  .scene-group { font-size: 12px; font-weight: 600; color: var(--text); margin: 8px 0 -2px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .hint { font-size: 11.5px; color: var(--text-dim); }
+  select, input[type=number] {
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;
+    color: var(--text); font-size: 14px; font-family: inherit; width: 100%; outline: none;
+  }
+  select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(99,102,241,.2); }
+  .date-pair { display: flex; gap: 8px; }
+  .date-pair select:last-child { max-width: 90px; }
+  .seg { display: flex; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 3px; gap: 3px; }
+  .seg button { flex: 1; border: none; background: transparent; color: var(--text-dim); font-weight: 600; font-size: 13px; font-family: inherit; padding: 7px 8px; border-radius: 6px; cursor: pointer; }
+  .seg button.on { background: var(--accent); color: #fff; }
+  .scene-preview { background: #0d0f14; border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+  .scene-preview .pv-title { font-size: 20px; letter-spacing: .02em; }
+  .scene-preview .pv-title b { font-weight: 800; }
+  .scene-preview .pv-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .scene-preview .pv-tags span { font-size: 11px; font-weight: 600; background: var(--surface-2); border: 1px solid var(--border); border-radius: 5px; padding: 3px 8px; color: var(--text-dim); }
+  .scene-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+  .scene-actions .btn { margin-top: 0; }
+  button.btn.ghost { background: transparent; border: 1px solid var(--border); color: var(--text-dim); }
+  button.btn.ghost:hover { background: var(--surface-2); color: var(--text); }
   @media (max-width: 640px) { body { padding: 24px 14px 60px; } }
 </style>
 <!-- Include jQuery -->
@@ -87,7 +112,7 @@
 <header class="top">
   <div>
     <h1><span class="badge-dot"></span>FYSC Admin Panel</h1>
-    <p>Manage channels, subscriber counts, and chart state.</p>
+    <p>Manage channels, subscriber counts, chart state, and the scene.</p>
   </div>
   <a class="btn ghost" href="commands.html">Commands &rarr;</a>
 </header>
@@ -160,6 +185,58 @@
     <button class="btn danger" data-run="removeChannel">Remove</button>
   </section>
 </div>
+
+<section class="card scene-card" id="scene">
+  <div class="scene-head">
+    <div>
+      <div class="card-icon">&#127916;</div>
+    </div>
+    <a class="btn ghost" href="scene_main.html" target="_blank" rel="noopener">Open scene_main.html &#8599;</a>
+  </div>
+  <h2>Scene settings</h2>
+  <p class="desc">The text and the Christmas look on <code>scene_main.html</code>. After saving, refresh the scene (in OBS: the browser source's <b>Refresh</b> button). Leave a line empty to hide it.</p>
+
+  <div class="scene-preview" aria-label="Preview">
+    <div class="pv-title"><b id="pvBold"></b> <span id="pvRest"></span></div>
+    <div class="pv-tags" id="pvTags"></div>
+  </div>
+
+  <div class="scene-group">Title</div>
+  <div class="scene-grid">
+    <div class="field"><label class="field-label" for="sc-titleBold">Title (bold part)</label><input type="text" id="sc-titleBold" maxlength="60"></div>
+    <div class="field"><label class="field-label" for="sc-titleRest">Title (rest)</label><input type="text" id="sc-titleRest" maxlength="60"></div>
+    <div class="field"><label class="field-label" for="sc-tabTitle">Browser tab name</label><input type="text" id="sc-tabTitle" maxlength="60"></div>
+  </div>
+
+  <div class="scene-group">Lines under the title <span class="hint">(they take turns)</span></div>
+  <div class="scene-grid">
+    <div class="field"><label class="field-label" for="sc-liveTag">First line</label><input type="text" id="sc-liveTag" maxlength="60"></div>
+    <div class="field"><label class="field-label" for="sc-season">Season</label><input type="text" id="sc-season" maxlength="60" placeholder="e.g. SEASON 2"></div>
+    <div class="field"><label class="field-label" for="sc-website">Website <span class="hint">(next to the season)</span></label><input type="text" id="sc-website" maxlength="60" placeholder="optional"></div>
+    <div class="field"><label class="field-label" for="sc-host">Hosted by</label><input type="text" id="sc-host" maxlength="60" placeholder="your name"></div>
+    <div class="field"><label class="field-label" for="sc-tagSeconds">Seconds per line</label><input type="number" id="sc-tagSeconds" min="3" max="120" step="1"></div>
+  </div>
+
+  <div class="scene-group">Christmas look <span class="hint">(snow and lights)</span></div>
+  <div class="scene-grid">
+    <div class="field">
+      <label class="field-label">Show it</label>
+      <div class="seg" id="sc-christmas">
+        <button type="button" data-v="auto">Between dates</button>
+        <button type="button" data-v="on">Always</button>
+        <button type="button" data-v="off">Never</button>
+      </div>
+    </div>
+    <div class="field xmas-date"><label class="field-label">From</label><div class="date-pair"><select id="sc-startM"></select><select id="sc-startD"></select></div></div>
+    <div class="field xmas-date"><label class="field-label">Until (last day)</label><div class="date-pair"><select id="sc-endM"></select><select id="sc-endD"></select></div></div>
+  </div>
+  <p class="hint">The <b>C</b> key on the scene still turns it on or off by hand until the next season starts or ends.</p>
+
+  <div class="scene-actions">
+    <button class="btn" data-run="saveScene">Save scene settings</button>
+    <button class="btn ghost" type="button" id="sceneDefaults">Fill in the defaults</button>
+  </div>
+</section>
 </div>
 
 <script>
@@ -262,8 +339,86 @@
       if (!r.ok) return fail('Could not remove the channel', text);
       if (text === '...') return fail('Not found', 'That channel is not on the board.');
       ok('Channel removed', text);
+    },
+
+    async saveScene() {
+      if (!getAdminSecret()) return;
+      const r = await fetch('api/scene', {
+        method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, adminHeaders()),
+        body: JSON.stringify({ settings: readScene() })
+      });
+      const text = await r.text();
+      let data = {}; try { data = JSON.parse(text); } catch (e) {}
+      if (r.status === 401 || r.status === 403) return fail('Not allowed', data.error || forbidden(text));
+      if (!r.ok) return fail('Could not save', data.error || text);
+      fillScene(data.settings);
+      ok('Scene saved', 'Refresh scene_main.html to see it.');
     }
   };
+
+  // ---- Scene settings form ---------------------------------------------------
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const DAYS_IN = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  const SCENE_TEXT = ['tabTitle', 'titleBold', 'titleRest', 'liveTag', 'season', 'website', 'host'];
+  let sceneDefaults = null, christmasMode = 'auto';
+  const pad = n => String(n).padStart(2, '0');
+  function fillDays(dSel, month, keep) {
+    dSel.innerHTML = '';
+    for (let d = 1; d <= DAYS_IN[month - 1]; d++) dSel.add(new Option(d, pad(d)));
+    dSel.value = pad(Math.min(Number(keep) || 1, DAYS_IN[month - 1]));
+  }
+  function setupDate(mId, dId) {
+    const m = $id(mId), d = $id(dId);
+    MONTHS.forEach((name, i) => m.add(new Option(name, pad(i + 1))));
+    m.addEventListener('change', () => fillDays(d, Number(m.value), d.value));
+    return {
+      get: () => m.value + '-' + d.value,
+      set: v => { const [mm, dd] = (v || '12-01').split('-'); m.value = mm; fillDays(d, Number(mm), dd); }
+    };
+  }
+  const startDate = setupDate('sc-startM', 'sc-startD'), endDate = setupDate('sc-endM', 'sc-endD');
+  function setChristmasMode(v) {
+    christmasMode = v;
+    document.querySelectorAll('#sc-christmas button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+    document.querySelectorAll('.xmas-date').forEach(el => el.style.opacity = v === 'auto' ? '1' : '.45');
+  }
+  document.querySelectorAll('#sc-christmas button').forEach(b => b.addEventListener('click', () => setChristmasMode(b.dataset.v)));
+  function readScene() {
+    const s = {};
+    SCENE_TEXT.forEach(k => s[k] = $id('sc-' + k).value);
+    s.tagSeconds = Number($id('sc-tagSeconds').value);
+    s.christmas = christmasMode;
+    s.christmasStart = startDate.get();
+    s.christmasEnd = endDate.get();
+    return s;
+  }
+  function fillScene(s) {
+    SCENE_TEXT.forEach(k => $id('sc-' + k).value = s[k] || '');
+    $id('sc-tagSeconds').value = s.tagSeconds;
+    setChristmasMode(s.christmas);
+    startDate.set(s.christmasStart);
+    endDate.set(s.christmasEnd);
+    previewScene();
+  }
+  // A rough preview of the title and the lines (the real look is on the scene).
+  function previewScene() {
+    const s = readScene();
+    $id('pvBold').textContent = s.titleBold;
+    $id('pvRest').textContent = s.titleRest;
+    const tags = $id('pvTags'); tags.innerHTML = '';
+    const lines = [s.liveTag || 'LIVE', [s.season, s.website].filter(Boolean).join(' · '), s.host ? 'STREAM HOSTED BY ' + s.host : ''];
+    lines.filter(Boolean).forEach(t => { const sp = document.createElement('span'); sp.textContent = t; tags.appendChild(sp); });
+  }
+  document.querySelectorAll('#scene input').forEach(i => i.addEventListener('input', previewScene));
+  $id('sceneDefaults').addEventListener('click', () => {
+    if (!sceneDefaults) return;
+    fillScene(sceneDefaults);
+    ok('Defaults filled in', 'Press Save to keep them.');
+  });
+  fetch('api/scene', { cache: 'no-store' })
+    .then(r => r.json())
+    .then(d => { sceneDefaults = d.defaults; fillScene(d.settings); })
+    .catch(() => fail('Scene settings', 'Could not load them from the server.'));
 
   // Runs an action with a spinner on its button.
   document.querySelectorAll('[data-run]').forEach(btn => {

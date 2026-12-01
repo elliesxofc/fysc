@@ -2,17 +2,13 @@
 This is a open-sourced project for HEXZD FYSC, this can be used for everyone to use it for their seasons in FYSC.
 
 # How to run FYSC?
-• Download the code: `git clone https://github.com/elliesxofc/fysc.git` (or the green **Code** button → **Download ZIP**, then extract it with WinRAR or 7Zip).
+• Download the newest release: **https://github.com/elliesxofc/fysc/releases/latest** → **Source code (zip)** under Assets, then extract it with WinRAR or 7Zip.
 
-• Open the terminal in the `fysc` folder.
+• **Windows: double-click `setup.bat`** in the extracted folder. It installs Node.js if it's missing, installs the node modules, offers to install cloudflared, and can start FYSC for you. (Other systems: open a terminal in the folder and run `npm run setup`, or just `npm i`.) You don't need Python or Visual Studio — the two old TikTok packages that need them are optional, and FYSC runs fine without them.
 
-• **Windows: double-click `setup.bat`.** It installs Node.js if it's missing, installs the node modules, offers to install cloudflared, and can start FYSC for you. (Any system: `npm run setup`, or just `npm i`.) You don't need Python or Visual Studio — the two old TikTok packages that need them are optional, and FYSC runs fine without them.
-
-• Run `npm run live` to start FYSC **and** put it on the internet (needs cloudflared, see below), or `npm start` to run it only on your PC. The first start creates your own data and settings files (they are not part of the repo, see below).
+• Later starts: open a terminal in the folder and run `npm run live` to start FYSC **and** put it on the internet (needs cloudflared, see below), or `npm start` to run it only on your PC. The first start creates your own data and settings files (they are not part of the repo, see below).
 
 • Open http://localhost:3333 — the port is 3333. To use another one, start it with the `PORT` environment variable (for example `PORT=5555 npm start`, or on Windows PowerShell `$env:PORT=5555; npm start`).
-
-To update later, run `git pull` in the folder. Your data files are never overwritten by an update.
 
 If you don't understand from how it works, I have a tutorial video for you.
 
@@ -21,11 +17,39 @@ If you don't understand from how it works, I have a tutorial video for you.
 # Admin panel and commands
 • Open `admin_panel_secret.json` (made on the first start) and set a password: `{ "password": "something long" }`. You can also use the `FYSC_ADMIN_PASSWORD` environment variable. While it's empty, admin actions are refused.
 
-• **http://localhost:3333/admin.html** — rename, set subs, set growth, reset, add channels, refresh the chart.
+• **http://localhost:3333/admin.html** — rename, set subs, set growth, reset, add channels, refresh the chart, and the **Scene settings** (see below).
 
 • **http://localhost:3333/commands.html** — the hub for every chat command: how many subs each one can give (chat and grinding website), its cooldown, its reply, on/off, and your own custom commands. Its Copy buttons give you the exact line to paste into Nightbot.
 
 • `commands_to_read.txt` — all the default Nightbot commands plus a custom example.
+
+# Scene settings (scene_main.html)
+No code needed: open **admin.html**, scroll to **Scene settings**, change what you like and press **Save**. Then refresh the scene (in OBS: the browser source's **Refresh** button).
+
+• **Title** — the big title (bold part and the rest) and the browser tab name.
+
+• **Lines under the title** — they take turns: the first line, your season (with an optional website next to it), and "STREAM HOSTED BY" your name. Leave one empty to hide it. You can also set how many seconds each line stays.
+
+• **Christmas look** (snow and lights) — between two dates (December 1 to January 6 by default), always, or never.
+
+The settings are saved in `scene.json`. **Fill in the defaults** puts the original text back.
+
+# Keyboard shortcuts
+Press these while the page is open. **In OBS:** right-click the browser source → **Interact**, click inside the page, then press the key. Your choice is remembered (separately in OBS and in your browser).
+
+**scene_main.html**
+
+| Key | What it does |
+|---|---|
+| **D** | Light / dark theme (dark also switches to the dark cards) |
+| **L** | Card layout: chart cards / dark cards |
+| **C** | Christmas look on / off (until the next Christmas season starts or ends) |
+| **O** | Counter style: odometer / NumberFlow (NumberFlow is smoother but uses more CPU) |
+
+**fysc3_top105.html** — **O** switches the counter style too.
+
+You can also set them in the page address, which is handy for an OBS browser source (the address wins over the keys when the page loads):
+`scene_main.html?theme=dark` (or `light`), `?layout=mdm` (dark cards) or `?layout=chart`, `?christmas=on` (or `off`), `?counter=numberflow` (or `odometer`). Combine them with `&`, like `scene_main.html?theme=dark&christmas=off`.
 
 # Nightbot commands
 Every command sends the command type and your **command key**, never an amount:
@@ -57,7 +81,7 @@ The address **changes every time the tunnel starts**. After a restart, copy your
 
 `internet → cloudflared tunnel → proxy (port 3334) → server (port 3333)`
 
-• **Admin stays on your PC.** The admin panel's actions, saving in commands.html, set subs/growth, merges and announcements only work on the PC that runs FYSC. Admin passwords sent from the internet are thrown away, so nobody can guess yours from outside.
+• **Admin stays on your PC.** The admin panel's actions, saving in commands.html, Scene settings, set subs/growth, merges and announcements only work on the PC that runs FYSC. Admin passwords sent from the internet are thrown away, so nobody can guess yours from outside.
 
 • **Old routes that change data without a password** (like `/insaneboost`) are blocked from the internet.
 
@@ -70,7 +94,7 @@ Settings (environment variables): `PROXY_PORT` (default 3334), `PROXY_PAGE_RATE`
 # Your data files
 These are made on the first start and are in `.gitignore`, so your season's data stays on your PC and never ends up on GitHub:
 
-`fakecounts_data.json` (channels), `commands.json` (commands.html), `admin_panel_secret.json` (admin password), `commandKey.json` (Nightbot key), `proxySecret.txt` (proxy ↔ server secret), `channelAuth.json` (website logins), `Keys.json` (the key the counter pages use), `ytkeys.json` (your YouTube API keys, optional), and the other data files the server writes. Rolling backups of them go into `backups/`.
+`fakecounts_data.json` (channels), `commands.json` (commands.html), `scene.json` (Scene settings), `admin_panel_secret.json` (admin password), `commandKey.json` (Nightbot key), `proxySecret.txt` (proxy ↔ server secret), `channelAuth.json` (website logins), `Keys.json` (the key the counter pages use), `ytkeys.json` (your YouTube API keys, optional), and the other data files the server writes. Rolling backups of them go into `backups/`.
 
 Back these up before you move to another PC.
 
