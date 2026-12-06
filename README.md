@@ -12,7 +12,7 @@ This is a open-sourced project for HEXZD FYSC, this can be used for everyone to 
 
 If you don't understand from how it works, I have a tutorial video for you.
 
-**Link: it's not released yet**
+**Link: https://youtu.be/1Gc7SN0rg0o**
 
 # Admin panel and commands
 • Open `admin_panel_secret.json` (made on the first start) and set a password: `{ "password": "something long" }`. You can also use the `FYSC_ADMIN_PASSWORD` environment variable. While it's empty, admin actions are refused.
@@ -26,7 +26,7 @@ If you don't understand from how it works, I have a tutorial video for you.
 # Scene settings (scene_main.html)
 No code needed: open **admin.html**, scroll to **Scene settings**, change what you like and press **Save**. Then refresh the scene (in OBS: the browser source's **Refresh** button).
 
-What you can change there: the title and the lines under it, **Show/Hide for the stream stats and the stream PC numbers** (with your own **stream ID** for them and the chat), the **main font**, the **Style** (colours, card roundness and borders, name and count alignment, hide ranks/pictures/names/counts/growth/little charts, a background picture, an optional looping **background video** (none is included; give it the address of your own .mp4 or .webm), font, size, weight, italic, letter case and spacing for the channel name, the count and the rank number, **presets** (ready-made looks: Clean dark, Neon, Retro, Minimal light, Bold, Thin, Big counts), and a **Custom CSS** box for anything else), the **loading screen** (text, spinner on/off and colour, logo on/off and picture, background darkness, the "done" text), the **growth effects** (the snow, bars and fires on a channel's number: turn them all off, make them easier or harder with one number, or change where each one starts and switch single fires off) and the Christmas look.
+What you can change there: the title and the lines under it, **Show/Hide for the stream stats** and **your live stream's video ID** (at the bottom, under *Your live stream*: the stream stats and the chat use it, and stay hidden while it's empty), the **main font**, the **Style** (colours, card roundness and borders, name and count alignment, hide ranks/pictures/names/counts/growth/little charts, a background picture, an optional looping **background video** (none is included; give it the address of your own .mp4 or .webm), font, size, weight, italic, letter case and spacing for the channel name, the count and the rank number, **presets** (ready-made looks: Clean dark, Neon, Retro, Minimal light, Bold, Thin, Big counts), and a **Custom CSS** box for anything else), the **loading screen** (text, spinner on/off and colour, logo on/off and picture, background darkness, the "done" text), the **growth effects** (the snow, bars and fires on a channel's number: turn them all off, make them easier or harder with one number, or change where each one starts and switch single fires off) and the Christmas look.
 
 • **Title** — the big title (bold part and the rest) and the browser tab name.
 

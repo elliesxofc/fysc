@@ -231,7 +231,7 @@
     <div class="field"><label class="field-label" for="sc-tagSeconds">Seconds per line</label><input type="number" id="sc-tagSeconds" min="3" max="120" step="1"></div>
   </div>
 
-  <div class="scene-group">Stats in the header <span class="hint">(switch them off if you don't want them on the scene)</span></div>
+  <div class="scene-group">Stream stats in the header <span class="hint">(viewers, likes and views of your live stream: set its ID under <b>Your live stream</b> at the bottom)</span></div>
   <div class="scene-grid">
     <div class="field">
       <label class="field-label">Stream stats <span class="hint">(viewers, likes, views)</span></label>
@@ -239,17 +239,6 @@
         <button type="button" data-v="1">Show</button>
         <button type="button" data-v="0">Hide</button>
       </div>
-    </div>
-    <div class="field">
-      <label class="field-label">Stream PC <span class="hint">(CPU and RAM)</span></label>
-      <div class="seg" id="sc-showStreamPc">
-        <button type="button" data-v="1">Show</button>
-        <button type="button" data-v="0">Hide</button>
-      </div>
-    </div>
-    <div class="field" id="sc-streamIdField">
-      <label class="field-label" for="sc-streamId">Stream ID <span class="hint">(for the stream stats and the chat)</span></label>
-      <input type="text" id="sc-streamId" maxlength="120" placeholder="video ID or youtube link">
     </div>
   </div>
 
@@ -329,6 +318,15 @@
     <div class="field xmas-date"><label class="field-label">Until (last day)</label><div class="date-pair"><select id="sc-endM"></select><select id="sc-endD"></select></div></div>
   </div>
   <p class="hint">The <b>C</b> key on the scene still turns it on or off by hand until the next season starts or ends.</p>
+
+  <div class="scene-group">Your live stream <span class="hint">(the stream stats and the live chat on the scene)</span></div>
+  <div class="scene-grid">
+    <div class="field wide" id="sc-streamIdField">
+      <label class="field-label" for="sc-streamId">Video ID <span class="hint">(your live stream's YouTube video ID, or paste its link)</span></label>
+      <input type="text" id="sc-streamId" maxlength="120" placeholder="https://youtube.com/live/... or the 11-character video ID">
+    </div>
+  </div>
+  <p class="hint">Empty = the stream stats and the chat stay hidden. Change it whenever you start a new stream.</p>
 
   <div class="scene-actions">
     <button class="btn" data-run="saveScene">Save scene settings</button>
@@ -481,7 +479,7 @@
     document.querySelectorAll('.xmas-date').forEach(el => el.style.opacity = v === 'auto' ? '1' : '.45');
   }
   document.querySelectorAll('#sc-christmas button').forEach(b => b.addEventListener('click', () => setChristmasMode(b.dataset.v)));
-  const showState = { showStreamStats: true, showStreamPc: true, loadingSpinner: true, loadingLogo: true, effectsOn: true };
+  const showState = { showStreamStats: true, loadingSpinner: true, loadingLogo: true, effectsOn: true };
   let effectList = [];
   function setShow(k, v) {
     showState[k] = !!v;
@@ -615,7 +613,6 @@
     s.streamId = $id('sc-streamId').value;
     s.font = $id('sc-font').value;
     s.showStreamStats = showState.showStreamStats;
-    s.showStreamPc = showState.showStreamPc;
     s.loadingText = $id('sc-loadingText').value;
     s.loadingDoneText = $id('sc-loadingDoneText').value;
     s.loadingSpinner = showState.loadingSpinner;
@@ -648,7 +645,6 @@
     $id('sc-font').value = s.font || 'Outfit';
     syncStreamId();
     setShow('showStreamStats', s.showStreamStats !== false);
-    setShow('showStreamPc', s.showStreamPc !== false);
     $id('sc-loadingText').value = s.loadingText || '';
     $id('sc-loadingDoneText').value = s.loadingDoneText === undefined ? 'Loaded successfully.' : s.loadingDoneText;
     setShow('loadingSpinner', s.loadingSpinner !== false);

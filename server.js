@@ -5907,7 +5907,7 @@ function cleanSceneInner(o) {
   out.showStreamStats = o.showStreamStats === undefined ? SCENE_DEFAULTS.showStreamStats : o.showStreamStats;
   out.showStreamPc = o.showStreamPc === undefined ? SCENE_DEFAULTS.showStreamPc : o.showStreamPc;
   if (typeof out.showStreamStats !== 'boolean' || typeof out.showStreamPc !== 'boolean') return 'Stream stats and stream PC must be on or off.';
-  // stream (video) ID: a bare ID or a pasted youtube link; empty = the page's own default
+  // stream (video) ID: a bare ID or a pasted youtube link; empty = no stream stats / chat on the scene
   var sid = String(o.streamId === undefined ? SCENE_DEFAULTS.streamId : o.streamId).trim();
   if (sid) { var sm = /(?:v=|youtu[.]be[/]|[/]live[/]|[/]shorts[/]|[/]embed[/])([A-Za-z0-9_-]{11})/.exec(sid); if (sm) sid = sm[1]; }
   if (sid && !/^[A-Za-z0-9_-]{11}$/.test(sid)) return 'The stream ID must be the 11 characters of the video ID (or a youtube link).';

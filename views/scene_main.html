@@ -443,8 +443,7 @@
       align-self: end;
     }
     .title-sub,
-    .ticker-row,
-    .live-line:last-child {
+    .ticker-row {
       align-self: start;
     }
     /* Slides to its dark-mode spot (above) and back when D flips the theme,
@@ -527,7 +526,7 @@
     }
 
     /* Live stream stats (drawn here, from the same mixerno API
-       stream1.html used) and stream PC stats (localhost:1111), as two
+       stream1.html used), in one
        labelled rows of chips. */
     /* Nudged up from the shared header rows: it sat low next to the
        title and clock. Each line (label + its stats) is lined up on the
@@ -658,23 +657,6 @@
       --downColor: #ff8a8a;
       color: var(--color);
       font-size: 19px;
-    }
-    /* Stream PC: CPU and RAM drawn here like the stream stats, from
-       computerstats' /stats (see updatePcStats). It used to be that page
-       embedded in a frame, blended into the background video and
-       contrast-filtered to hide its own background -- which made the
-       browser redo that blend every video frame. */
-    .pc-icon {
-      fill: none;
-      stroke: #fff;
-      stroke-width: 2.4;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-    }
-    .pc-reading {
-      color: #fff;
-      font-size: 19px;
-      white-space: nowrap;
     }
     /* As wide as the totals line, shrinking (with fitStatsLine) only when
        the header runs out of room. */
@@ -2734,21 +2716,6 @@
           <div class="stream-chip">
             <svg viewBox="0 0 24 24"><path fill="rgb(179, 0, 137)" d="M16 17v2H2v-2s0-4 7-4 7 4 7 4m-3.5-9.5A3.5 3.5 0 1 0 9 11a3.5 3.5 0 0 0 3.5-3.5m3.44 5.5A5.32 5.32 0 0 1 18 17v2h4v-2s0-3.63-6.06-4M15 4a3.39 3.39 0 0 0-1.93.59 5 5 0 0 1 0 5.82A3.39 3.39 0 0 0 15 11a3.5 3.5 0 0 0 0-7z"/></svg>
             <span class="stat-odo" id="stream-views"></span>
-          </div>
-        </div>
-        </div>
-        <div class="live-line">
-        <span class="live-label">STREAM PC</span>
-        <div class="stream-row">
-          <div class="stream-chip">
-            <!-- viewBox cropped to the chip's own drawing (4-20 plus its
-                 stroke), so it fills its 20px box like the other icons. -->
-            <svg class="pc-icon" viewBox="2.8 2.8 18.4 18.4"><rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M10 4v3M14 4v3M10 17v3M14 17v3M4 10h3M4 14h3M17 10h3M17 14h3"/></svg>
-            <span class="pc-reading"><span class="stat-odo" id="stream-cpu">--</span>% CPU</span>
-          </div>
-          <div class="stream-chip">
-            <svg class="pc-icon" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="11" rx="1.5"/><rect x="5" y="9.5" width="3" height="4"/><rect x="10.5" y="9.5" width="3" height="4"/><rect x="16" y="9.5" width="3" height="4"/><path d="M6 17v3M10 17v3M14 17v3M18 17v3"/></svg>
-            <span class="pc-reading"><span class="stat-odo" id="stream-ram">--</span>% RAM</span>
           </div>
         </div>
         </div>
@@ -5381,11 +5348,11 @@
         host.textContent = SCENE.host; host.setAttribute('data-text', SCENE.host);
       } else tags[2].remove();
     })();
-    // Scene settings: stream stats / stream PC can be switched off (a line is hidden, nothing else moves).
+    // Scene settings: the stream stats can be switched off, and stay hidden until a Stream ID is set.
     (function applySceneWidgets() {
       var lines = document.querySelectorAll('.live-widgets .live-line');
-      if (SCENE.showStreamStats === false && lines[0]) lines[0].style.display = 'none';
-      if (SCENE.showStreamPc === false && lines[1]) lines[1].style.display = 'none';
+      // no Stream ID set in admin.html = nothing to show (it used to fall back to FYSC Season 1's stream)
+      if ((SCENE.showStreamStats === false || !String(SCENE.streamId || '').trim()) && lines[0]) lines[0].style.display = 'none';
     })();
     const TITLE_TAG_MS = (Number(SCENE.tagSeconds) || 10) * 1000;
     // How long "tnstats" keeps its blue and white gradient once the host
@@ -5462,14 +5429,14 @@
     // auto-starts every .odometer in the page at load (at 0), and a later
     // new Odometer() on the same element just returns that one, ignoring
     // the value -- so the chips sat at 0. Odometer adds .odometer itself.
-    // Scene settings can set the stream (video) ID; empty keeps this one.
-    const STREAM_ID = SCENE.streamId || 'XRytlSxnuhY';
+    // The stream (video) ID from Scene settings in admin.html. Empty = no stream stats and no chat.
+    const STREAM_ID = String(SCENE.streamId || '').trim();
     const streamOdos = {};
     function setStreamStat(key, value) {
       const stat = streamOdos[key];
       if (!stat) {
         const el = document.getElementById('stream-' + key);
-        el.textContent = ''; // the "--" CPU/RAM show until computerstats answers
+        el.textContent = '';
         streamOdos[key] = {
           value: value,
           odo: new Counter({ el: el, value: value, duration: ODOMETER_ANIM_MS })
@@ -5480,6 +5447,7 @@
       }
     }
     function updateStreamStats() {
+      if (!STREAM_ID) return;
       // no-store: mixerno sends max-age=1 + stale-while-revalidate=30, so a
       // cached fetch got the previous poll's numbers back and the browser
       // then re-fetched in the background -- two requests a poll, one behind.
@@ -5495,19 +5463,6 @@
         .catch(() => { /* API blip -- keep the last numbers */ });
     }
 
-    // Stream PC: CPU and RAM from computerstats, running on the stream PC
-    // (it updates CPU once a second).
-    const PC_STATS_URL = 'http://localhost:1111/stats';
-    const PC_STATS_MS = 3000;
-    function updatePcStats() {
-      fetch(PC_STATS_URL, { cache: 'no-store' })
-        .then(r => r.json())
-        .then(d => {
-          setStreamStat('cpu', Math.round(d.cpu));
-          setStreamStat('ram', Math.round(d.ram.percent));
-        })
-        .catch(() => { /* computerstats not running -- keep the last numbers */ });
-    }
 
     // ----------------------------------------------------------------
     // Live chat (in the battle bar, see setEtaChatView)
@@ -5552,6 +5507,7 @@
     }
 
     function updateChat() {
+      if (!STREAM_ID) return;
       fetch('/liveChatMessages?videoId=' + encodeURIComponent(STREAM_ID), { cache: 'no-store' })
         .then(r => r.json())
         .then(d => renderChat((d && d.messages) || []))
@@ -6474,8 +6430,6 @@
       setInterval(checkMoonlitNow, 10 * 1000);
       updateStreamStats();
       setInterval(updateStreamStats, 2000);
-      updatePcStats();
-      setInterval(updatePcStats, PC_STATS_MS);
       updateUptime();
       setInterval(updateUptime, UPTIME_POLL_MS);
       applyPerfConfig();

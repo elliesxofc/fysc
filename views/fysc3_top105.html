@@ -1236,7 +1236,11 @@
     const BATTLE_MIN_MS = 60 * 1000;
     const BATTLE_FADE_MS = 350;
     const ETA_JITTER_MS = 60 * 1000;
-    const STREAM_ID = 'XRytlSxnuhY';
+    // The stream (video) ID from Scene settings in admin.html (empty = no stream stats).
+    let STREAM_ID = '';
+    fetch('/api/scene', { cache: 'no-store' }).then(r => r.json())
+      .then(d => { STREAM_ID = String((d && d.settings && d.settings.streamId) || '').trim(); if (STREAM_ID) updateStreamStats(); })
+      .catch(() => {});
 
     function getCssTimeVariable(varName, fallbackMs) {
       const raw = getComputedStyle(document.body).getPropertyValue(varName).trim();
@@ -2326,7 +2330,7 @@
     }
     let streamStatsBusy = false;
     function updateStreamStats() {
-      if (streamStatsBusy) return; // a slow poll must not pile up
+      if (streamStatsBusy || !STREAM_ID) return; // a slow poll must not pile up
       streamStatsBusy = true;
       fetch('https://mixerno.space/api/youtube-stream-counter/user/' + STREAM_ID, { cache: 'no-store' })
         .then(r => {
