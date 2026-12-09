@@ -91,12 +91,25 @@
   .seg { display: flex; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 3px; gap: 3px; }
   .seg button { flex: 1; border: none; background: transparent; color: var(--text-dim); font-weight: 600; font-size: 13px; font-family: inherit; padding: 7px 8px; border-radius: 6px; cursor: pointer; }
   .seg button.on { background: var(--accent); color: #fff; }
-  .scene-preview { background: #0d0f14; border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
-  .scene-preview .pv-title { font-size: 20px; letter-spacing: .02em; }
-  .scene-preview .pv-title b { font-weight: 800; }
-  .scene-preview .pv-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-  .scene-preview .pv-tags span { font-size: 11px; font-weight: 600; background: var(--surface-2); border: 1px solid var(--border); border-radius: 5px; padding: 3px 8px; color: var(--text-dim); }
+  /* Live preview of scene_main.html with the settings being edited. Sticky, so it stays in view while you scroll through the settings. */
+  .live-preview { position: sticky; top: 10px; z-index: 5; background: #0d0f14; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px 12px; box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+  .live-preview .lp-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .live-preview .lp-bar .lp-name { font-weight: 700; margin-right: auto; }
+  .live-preview .seg { padding: 2px; }
+  .live-preview .seg button { padding: 5px 10px; font-size: 12px; flex: none; }
+  .live-preview .lp-frame { position: relative; aspect-ratio: 16 / 9; width: min(100%, calc(40vh * 16 / 9)); margin: 0 auto; border-radius: 6px; overflow: hidden; background: #000; }
+  .live-preview iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .live-preview .lp-state { font-size: 12px; color: var(--text-dim); }
+  .live-preview.collapsed .lp-frame { display: none; }
+  .live-preview.collapsed .lp-bar { margin-bottom: 0; }
   .scene-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+  .font-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+  .font-list:empty { display: none; }
+  .font-chip { display: flex; align-items: center; gap: 10px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 6px 6px 6px 12px; }
+  .font-chip .fc-sample { font-size: 20px; line-height: 1.1; }
+  .font-chip .fc-name { font-size: 12px; color: var(--text-dim); }
+  .font-chip button { border: 0; background: transparent; color: var(--text-dim); font-size: 16px; cursor: pointer; padding: 2px 6px; border-radius: 6px; }
+  .font-chip button:hover { background: rgba(255,80,80,.15); color: #ff8a8a; }
   .color-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .color-row input[type=color] { width: 46px; height: 34px; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: transparent; }
   .fx-wrap { overflow-x: auto; margin-top: 8px; }
@@ -210,9 +223,22 @@
   <h2>Scene settings</h2>
   <p class="desc">The text and the Christmas look on <code>scene_main.html</code>. After saving, refresh the scene (in OBS: the browser source's <b>Refresh</b> button). Leave a line empty to hide it.</p>
 
-  <div class="scene-preview" aria-label="Preview">
-    <div class="pv-title"><b id="pvBold"></b> <span id="pvRest"></span></div>
-    <div class="pv-tags" id="pvTags"></div>
+  <div class="live-preview" id="livePreview" aria-label="Live preview">
+    <div class="lp-bar">
+      <span class="lp-name">Live preview <span class="lp-state" id="lpState">(not saved yet: press Save scene settings to keep it)</span></span>
+      <div class="seg" id="lp-theme" title="Light or dark mode (the D key on the scene)">
+        <button type="button" data-v="light">Light</button>
+        <button type="button" data-v="dark">Dark</button>
+      </div>
+      <div class="seg" id="lp-layout" title="Card layout (the L key on the scene). Auto = chart cards in light mode, MDM cards in dark mode.">
+        <button type="button" data-v="">Auto cards</button>
+        <button type="button" data-v="chart">Chart</button>
+        <button type="button" data-v="mdm">MDM</button>
+      </div>
+      <a class="btn ghost" id="lpOpen" href="scene_main.html?preview=1" target="_blank" rel="noopener">Open big &#8599;</a>
+      <button class="btn ghost" type="button" id="lpToggle">Hide</button>
+    </div>
+    <div class="lp-frame"><iframe id="lpFrame" title="Preview of scene_main.html"></iframe></div>
   </div>
 
   <div class="scene-group">Title</div>
@@ -247,8 +273,18 @@
     <div class="field"><label class="field-label" for="sc-font">Main font <span class="hint">(title, numbers, names)</span></label><select id="sc-font"><option value="Outfit">Outfit (default)</option><option value="Inter">Inter</option><option value="Roboto">Roboto</option><option value="Montserrat">Montserrat</option><option value="Poppins">Poppins</option><option value="Nunito">Nunito</option><option value="Open Sans">Open Sans</option><option value="Lato">Lato</option><option value="Rubik">Rubik</option><option value="Space Grotesk">Space Grotesk</option><option value="Oswald">Oswald</option></select></div>
   </div>
 
+  <div class="scene-group">Your fonts <span class="hint">(import a font, then pick it as the main font or under Text below)</span></div>
+  <div class="scene-grid">
+    <div class="field"><label class="field-label" for="fi-name">Font name <span class="hint">(how it shows in the lists)</span></label><input type="text" id="fi-name" maxlength="40" placeholder="e.g. My Font"></div>
+    <div class="field"><label class="field-label" for="fi-file">Font file <span class="hint">(.woff2, .woff, .ttf or .otf, up to 10 MB)</span></label><input type="file" id="fi-file" accept=".woff2,.woff,.ttf,.otf"></div>
+    <div class="field"><label class="field-label" for="fi-url">Or a link <span class="hint">(a Google Fonts link, or https://... to a font file)</span></label><input type="text" id="fi-url" maxlength="600" placeholder="https://fonts.googleapis.com/css2?family=..."></div>
+  </div>
+  <div class="scene-actions"><button class="btn ghost" type="button" id="fiAdd">Import this font</button></div>
+  <div class="font-list" id="fontListUi"></div>
+  <p class="hint">Uploaded files are kept in the <code>fonts</code> folder next to server.js. Press <b>Save scene settings</b> to keep the list.</p>
+
   <div class="scene-group">Style <span class="hint">(colours, shapes and what to hide on the chart)</span></div>
-  <p class="hint">Leave a colour unticked or a box empty to keep the normal look. Changes show after you save and refresh the scene.</p>
+  <p class="hint">Leave a colour unticked or a box empty to keep the normal look. The live preview above shows changes right away; on stream they show after you save and refresh the scene.</p>
   <div class="scene-grid">
     <div class="field"><label class="field-label" for="presetSel">Preset <span class="hint">(a ready-made look to start from)</span></label>
       <div class="color-row"><select id="presetSel"></select><button class="btn ghost" type="button" id="presetApply">Use this preset</button></div></div>
@@ -448,6 +484,8 @@
       if (r.status === 401 || r.status === 403) return fail('Not allowed', data.error || forbidden(text));
       if (!r.ok) return fail('Could not save', data.error || text);
       fillScene(data.settings);
+      try { lp.saved = JSON.stringify(readScene()); } catch (e) {}
+      lpReload();
       ok('Scene saved', 'Refresh scene_main.html to see it.');
     }
   };
@@ -515,7 +553,7 @@
   const ST_COLORS = [['pageBg', 'Background colour', '#000000'], ['glowColor', 'Corner glow colour (top left)', '#000000'], ['cardBg', 'Card background', '#222222'], ['cardBorder', 'Card border colour', '#ffffff'], ['avatarBorder', 'Picture border colour', '#ffffff'],
     ['textColor', 'Name text colour', '#ffffff'], ['countColor', 'Count colour', '#ffffff'], ['rankColor', 'Rank number colour', '#eaeaea'], ['titleColor', 'Title colour', '#ffffff'],
     ['gainColor', 'Count gain colour', '#4ff09a'], ['loseColor', 'Count lose colour', '#ff8a8a']];
-  const ST_NUMS = [['cardRadius', 'Card roundness (0-100)', 0, 100], ['imageRadius', 'Picture roundness (0-50 %)', 0, 50], ['cardBorderWidth', 'Card border width (0-10 px)', 0, 10], ['bgVideoOpacity', 'Background video brightness (0-100 %)', 0, 100]];
+  const ST_NUMS = [['cardRadius', 'Card roundness (0-100)', 0, 100], ['imageRadius', 'Picture roundness (0-50 %)', 0, 50], ['cardBorderWidth', 'Card border width (0-10 px)', 0, 10], ['bgVideoOpacity', 'Background video brightness (0-100 %)', 0, 100], ['countOffset', 'Count up/down (-30 to 30 px; minus = up)', -30, 30]];
   const ST_SELECTS = [['nameAlign', 'Name alignment', [['', 'Normal'], ['left', 'Left'], ['center', 'Center'], ['right', 'Right']]],
     ['countAlign', 'Count alignment', [['', 'Normal'], ['left', 'Left'], ['center', 'Center'], ['right', 'Right']]],
     ['countWeight', 'Count font weight', [['', 'Normal'], ['300', 'Light'], ['400', 'Regular'], ['500', 'Medium'], ['600', 'Semibold'], ['700', 'Bold'], ['800', 'Extra Bold'], ['900', 'Black']]]];
@@ -612,6 +650,7 @@
     s.christmas = christmasMode;
     s.streamId = $id('sc-streamId').value;
     s.font = $id('sc-font').value;
+    s.customFonts = customFonts.slice();
     s.showStreamStats = showState.showStreamStats;
     s.loadingText = $id('sc-loadingText').value;
     s.loadingDoneText = $id('sc-loadingDoneText').value;
@@ -642,7 +681,10 @@
     $id('sc-tagSeconds').value = s.tagSeconds;
     setChristmasMode(s.christmas);
     $id('sc-streamId').value = s.streamId || '';
+    customFonts = Array.isArray(s.customFonts) ? s.customFonts.slice() : [];
+    renderFonts();
     $id('sc-font').value = s.font || 'Outfit';
+    if (!$id('sc-font').value) $id('sc-font').value = 'Outfit';
     syncStreamId();
     setShow('showStreamStats', s.showStreamStats !== false);
     $id('sc-loadingText').value = s.loadingText || '';
@@ -662,16 +704,128 @@
     endDate.set(s.christmasEnd);
     previewScene();
   }
-  // A rough preview of the title and the lines (the real look is on the scene).
-  function previewScene() {
-    const s = readScene();
-    $id('pvBold').textContent = s.titleBold;
-    $id('pvRest').textContent = s.titleRest;
-    const tags = $id('pvTags'); tags.innerHTML = '';
-    const lines = [s.liveTag || 'LIVE', [s.season, s.website].filter(Boolean).join(' · '), s.host ? 'STREAM HOSTED BY ' + s.host : ''];
-    lines.filter(Boolean).forEach(t => { const sp = document.createElement('span'); sp.textContent = t; tags.appendChild(sp); });
+  // ---- Fonts: the Google Fonts list (from the server) plus your imported fonts -------------------------
+  let googleFonts = Array.from($id('sc-font').options).map(o => o.value);
+  let customFonts = [];
+  function fontFaceCss(f) {
+    if (!f.src) return '';
+    return "@font-face { font-family: '" + f.name + "'; src: url(\"" + f.src + "\"); font-display: swap; }";
   }
-  document.querySelectorAll('#scene input').forEach(i => i.addEventListener('input', previewScene));
+  function renderFonts() {
+    // admin.html loads them too, for the samples
+    let st = $id('adminCustomFonts');
+    if (!st) { st = document.createElement('style'); st.id = 'adminCustomFonts'; document.head.appendChild(st); }
+    st.textContent = customFonts.map(fontFaceCss).join(' ');
+    customFonts.forEach(f => {
+      if (f.css && !document.querySelector('link[data-font-css="' + CSS.escape(f.css) + '"]')) {
+        const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = f.css; l.dataset.fontCss = f.css; document.head.appendChild(l);
+      }
+    });
+    const keep = $id('sc-font').value;
+    const opt = (v, label) => { const o = document.createElement('option'); o.value = v; o.textContent = label || v; return o; };
+    const sel = $id('sc-font'); sel.innerHTML = '';
+    if (customFonts.length) {
+      const g = document.createElement('optgroup'); g.label = 'Your fonts';
+      customFonts.forEach(f => g.appendChild(opt(f.name)));
+      sel.appendChild(g);
+    }
+    const g2 = document.createElement('optgroup'); g2.label = 'Google Fonts';
+    googleFonts.forEach(n => g2.appendChild(opt(n, n === 'Outfit' ? 'Outfit (default)' : n)));
+    sel.appendChild(g2);
+    sel.value = keep;
+    if (!sel.value) sel.value = 'Outfit';
+    $id('fontList').innerHTML = '';
+    customFonts.map(f => f.name).concat(googleFonts).forEach(n => $id('fontList').appendChild(opt(n)));
+    const list = $id('fontListUi'); list.innerHTML = '';
+    customFonts.forEach((f, i) => {
+      const chip = document.createElement('div'); chip.className = 'font-chip';
+      const box = document.createElement('div');
+      const sample = document.createElement('div'); sample.className = 'fc-sample'; sample.style.fontFamily = "'" + f.name + "', sans-serif"; sample.textContent = 'Aa 1,234,567';
+      const nm = document.createElement('div'); nm.className = 'fc-name'; nm.textContent = f.name + (f.src && f.src.indexOf('/fonts/') === 0 ? ' · uploaded' : ' · link');
+      box.append(sample, nm);
+      const del = document.createElement('button'); del.type = 'button'; del.title = 'Remove this font'; del.innerHTML = '&#10005;';
+      del.addEventListener('click', () => {
+        customFonts.splice(i, 1);
+        if ($id('sc-font').value === f.name) $id('sc-font').value = 'Outfit';
+        renderFonts(); previewScene();
+        ok('Font removed', 'Press Save scene settings to keep it.');
+      });
+      chip.append(box, del); list.appendChild(chip);
+    });
+  }
+  $id('fiAdd').addEventListener('click', async () => {
+    const btn = $id('fiAdd'); if (btn.disabled) return;
+    const file = $id('fi-file').files[0], url = $id('fi-url').value.trim();
+    let name = $id('fi-name').value.trim();
+    if (!file && !url) return fail('Nothing to import', 'Pick a font file or paste a link.');
+    if (!name && url) { const m = /[?&]family=([^:&]+)/.exec(url); if (m) name = decodeURIComponent(m[1].replace(/\+/g, ' ')); }
+    if (!name && file) name = file.name.replace(/\.[^.]+$/, '').replace(/[^A-Za-z0-9 _-]+/g, ' ').trim().slice(0, 40);
+    if (!/^[A-Za-z0-9 _-]{1,40}$/.test(name)) return fail('Font name', 'Use letters, numbers, spaces, - and _ (up to 40).');
+    if (customFonts.some(f => f.name.toLowerCase() === name.toLowerCase()) || googleFonts.some(n => n.toLowerCase() === name.toLowerCase())) return fail('Font name', 'There is already a font called "' + name + '". Pick another name.');
+    let font;
+    if (file) {
+      const ext = (/\.(woff2?|ttf|otf)$/i.exec(file.name) || [])[1];
+      if (!ext) return fail('Font file', 'Pick a .woff2, .woff, .ttf or .otf file.');
+      if (file.size > 10 * 1024 * 1024) return fail('Font file', 'That file is bigger than 10 MB.');
+      if (!getAdminSecret()) return;
+      btn.disabled = true;
+      try {
+        const r = await fetch('api/scene/font?name=' + encodeURIComponent(name) + '&ext=' + ext.toLowerCase(), {
+          method: 'POST', headers: Object.assign({ 'Content-Type': 'application/octet-stream' }, adminHeaders()), body: file
+        });
+        const text = await r.text(); let data = {}; try { data = JSON.parse(text); } catch (e) {}
+        if (r.status === 401 || r.status === 403) return fail('Not allowed', data.error || forbidden(text));
+        if (!r.ok) return fail('Could not import the font', data.error || text);
+        font = data.font;
+      } catch (e) { return fail('Could not import the font', e.message || String(e)); }
+      finally { btn.disabled = false; }
+    } else {
+      if (!/^https:\/\/\S+$/i.test(url)) return fail('Font link', 'The link must start with https://');
+      font = /\.(woff2?|ttf|otf)(?:[?#].*)?$/i.test(url) ? { name, src: url } : { name, css: url };
+    }
+    customFonts.push(font);
+    $id('fi-name').value = ''; $id('fi-file').value = ''; $id('fi-url').value = '';
+    renderFonts(); previewScene();
+    ok('Font imported', '"' + name + '" is in the font lists now. Press Save scene settings to keep it.');
+  });
+
+  // Live preview: scene_main.html?preview=1 in a frame. The settings being edited go to localStorage
+  // (fysc_scene_preview), where the preview reads them instead of the saved ones; the frame reloads
+  // a moment after the last change. Light/dark and the card layout are for the preview only.
+  const lp = { theme: 'light', layout: '', timer: 0, saved: '' };
+  try { lp.theme = localStorage.getItem('fysc_preview_theme') || 'light'; lp.layout = localStorage.getItem('fysc_preview_layout') || ''; } catch (e) {}
+  function lpUrl() {
+    const q = new URLSearchParams({ preview: '1', theme: lp.theme });
+    if (lp.layout) q.set('layout', lp.layout);
+    if (christmasMode === 'on' || christmasMode === 'off') q.set('christmas', christmasMode);
+    return 'scene_main.html?' + q.toString();
+  }
+  function lpSegs() {
+    document.querySelectorAll('#lp-theme button').forEach(b => b.classList.toggle('on', b.dataset.v === lp.theme));
+    document.querySelectorAll('#lp-layout button').forEach(b => b.classList.toggle('on', b.dataset.v === lp.layout));
+  }
+  function lpReload() {
+    clearTimeout(lp.timer); // a reload that's still waiting would just load the same thing again
+    let s;
+    try { s = readScene(); } catch (e) { return; }
+    const json = JSON.stringify(s);
+    try { localStorage.setItem('fysc_scene_preview', json); } catch (e) {}
+    $id('lpState').textContent = json === lp.saved ? '(same as saved)' : '(not saved yet: press Save scene settings to keep it)';
+    $id('lpOpen').href = lpUrl();
+    if (!$id('livePreview').classList.contains('collapsed')) $id('lpFrame').src = lpUrl();
+  }
+  function previewScene() { clearTimeout(lp.timer); lp.timer = setTimeout(lpReload, 700); }
+  $id('lp-theme').addEventListener('click', ev => { const b = ev.target.closest('button'); if (!b) return; lp.theme = b.dataset.v; try { localStorage.setItem('fysc_preview_theme', lp.theme); } catch (e) {} lpSegs(); lpReload(); });
+  $id('lp-layout').addEventListener('click', ev => { const b = ev.target.closest('button'); if (!b) return; lp.layout = b.dataset.v; try { localStorage.setItem('fysc_preview_layout', lp.layout); } catch (e) {} lpSegs(); lpReload(); });
+  $id('lpToggle').addEventListener('click', () => {
+    const c = $id('livePreview').classList.toggle('collapsed');
+    $id('lpToggle').textContent = c ? 'Show' : 'Hide';
+    if (c) $id('lpFrame').removeAttribute('src'); else lpReload();
+  });
+  lpSegs();
+  // Any change in the Scene settings updates the preview (typing, pickers, and the Show/Hide-style buttons).
+  ['input', 'change'].forEach(t => $id('scene').addEventListener(t, ev => { if (!ev.target.closest('#livePreview')) previewScene(); }));
+  $id('scene').addEventListener('click', ev => { if (ev.target.closest('button') && !ev.target.closest('#livePreview')) previewScene(); });
   $id('sceneDefaults').addEventListener('click', () => {
     if (!sceneDefaults) return;
     fillScene(sceneDefaults);
@@ -679,7 +833,7 @@
   });
   fetch('api/scene', { cache: 'no-store' })
     .then(r => r.json())
-    .then(d => { sceneDefaults = d.defaults; effectList = d.effectList || []; fillScene(d.settings); })
+    .then(d => { sceneDefaults = d.defaults; effectList = d.effectList || []; if (Array.isArray(d.fonts) && d.fonts.length) googleFonts = d.fonts; fillScene(d.settings); try { lp.saved = JSON.stringify(readScene()); } catch (e) {} lpReload(); })
     .catch(() => fail('Scene settings', 'Could not load them from the server.'));
 
   // Runs an action with a spinner on its button.

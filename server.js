@@ -5864,9 +5864,9 @@ app.get('/api/tunnel', function (req, res) {
 var SCENE_FILE = path.join(__dirname, 'scene.json');
 var SCENE_DEFAULTS = {
   tabTitle: 'FYSC Season 1', titleBold: 'FAKING YOUR', titleRest: 'SUB COUNTS',
-  liveTag: 'LIVE INTERACTIVE STREAM', season: 'SEASON 1', website: 'tnstats.dev', host: 'tnstats',
+  liveTag: 'LIVE INTERACTIVE STREAM', season: 'SEASON 1', website: '', host: '',
   tagSeconds: 10, christmas: 'auto', christmasStart: '12-01', christmasEnd: '01-06',
-  showStreamStats: true, showStreamPc: true, streamId: '', font: 'Outfit',
+  showStreamStats: true, showStreamPc: true, streamId: '', font: 'Outfit', customFonts: [],
   loadingText: '', loadingDoneText: 'Loaded successfully.', loadingSpinner: true, loadingColor: '', loadingLogo: true, loadingLogoUrl: '', loadingDim: 51,
   effectsOn: true, effectScale: 1, effects: {}, style: {}
 };
@@ -5875,7 +5875,71 @@ var SCENE_DEFAULTS = {
 var SCENE_EFFECTS = [{"id":"snow","name":"Frozen (snowflakes)","threshold":0,"img":"/MDM-lilianaV-FYSC/snowflakes.gif","canOff":false},{"id":"normal","name":"Normal (no effect)","threshold":25000,"img":"","canOff":false},{"id":"bar1","name":"Bar 1/8","threshold":250000,"img":"","canOff":false},{"id":"bar2","name":"Bar 1/4","threshold":350000,"img":"","canOff":false},{"id":"bar3","name":"Bar 1/2","threshold":500000,"img":"","canOff":false},{"id":"bar4","name":"Bar 3/4","threshold":750000,"img":"","canOff":false},{"id":"bar5","name":"Bar full","threshold":1000000,"img":"","canOff":false},{"id":"orange","name":"Big Fire","threshold":2000000,"img":"/MDM-lilianaV-FYSC/orangefirefixed.gif","canOff":true},{"id":"darkred","name":"Darkred Fire","threshold":3500000,"img":"/MDM-lilianaV-FYSC/redextremefire.gif","canOff":true},{"id":"yellow","name":"Yellow Fire","threshold":5000000,"img":"/MDM-lilianaV-FYSC/yellow_fire.gif","canOff":true},{"id":"red","name":"Red Fire","threshold":7500000,"img":"/MDM-lilianaV-FYSC/red_fire.gif","canOff":true},{"id":"green","name":"Green Fire","threshold":10000000,"img":"/MDM-lilianaV-FYSC/green_fire.gif","canOff":true},{"id":"blue","name":"Blue Fire","threshold":15000000,"img":"/MDM-lilianaV-FYSC/blue_fire.gif","canOff":true},{"id":"purple","name":"Purple Fire","threshold":25000000,"img":"/MDM-lilianaV-FYSC/purple_fire.gif","canOff":true},{"id":"aurora","name":"Aurora Fire","threshold":35000000,"img":"/MDM-lilianaV-FYSC/blue_flame.gif","canOff":true},{"id":"white","name":"White Fire","threshold":50000000,"img":"/MDM-lilianaV-FYSC/white_splash.gif","canOff":true},{"id":"rainbow","name":"Rainbow","threshold":65000000,"img":"/MDM-lilianaV-FYSC/rainbow.gif","canOff":true},{"id":"rainring","name":"Rainbow Ring","threshold":80000000,"img":"/MDM-lilianaV-FYSC/rainring.gif","canOff":true},{"id":"doublering","name":"Double Rainbow Ring","threshold":100000000,"img":"/MDM-lilianaV-FYSC/double_rainbow_ring.gif","canOff":true},{"id":"rainbowfire","name":"Rainbow Fire","threshold":200000000,"img":"/MDM-lilianaV-FYSC/rainbow_fire_90.gif","canOff":true}];
 var SCENE_STYLE_COLORS = ['pageBg', 'glowColor', 'textColor', 'countColor', 'cardBg', 'cardBorder', 'avatarBorder', 'gainColor', 'loseColor', 'rankColor', 'titleColor'];
 var SCENE_STYLE_HIDE = ['ranks', 'images', 'names', 'counts', 'gains', 'graphs'];
-var SCENE_FONTS = ["Outfit","Inter","Roboto","Montserrat","Poppins","Nunito","Open Sans","Lato","Rubik","Space Grotesk","Oswald"];
+// Google Fonts offered in admin.html's font lists (admin.html reads this list from /api/scene).
+var SCENE_FONTS = ["Outfit", "Inter", "Roboto", "Montserrat", "Poppins", "Nunito", "Open Sans", "Lato", "Rubik", "Space Grotesk", "Oswald", "Arimo", "Raleway", "Ubuntu", "Quicksand", "Work Sans", "Manrope", "DM Sans", "Plus Jakarta Sans", "Sora", "Lexend", "Urbanist", "Archivo", "Noto Sans", "Josefin Sans", "Kanit", "Exo 2", "Titillium Web", "Roboto Condensed", "Barlow", "Barlow Condensed", "Saira", "Rajdhani", "Teko", "Chakra Petch", "Orbitron", "Audiowide", "Russo One", "Bebas Neue", "Anton", "Bungee", "Righteous", "Fredoka", "Baloo 2", "Comfortaa", "Bangers", "Press Start 2P", "Silkscreen", "VT323", "JetBrains Mono", "Roboto Mono", "Source Code Pro", "Space Mono", "Playfair Display", "Merriweather", "Cinzel", "Lobster", "Pacifico", "Caveat", "Dancing Script", "Permanent Marker"];
+// Imported fonts (Scene settings > Your fonts): font files uploaded from admin.html are kept in fonts/
+// (served at /fonts/...), or a font can come from a link: a Google Fonts (or other) CSS link, or a font file.
+var FONT_DIR = path.join(__dirname, 'fonts');
+try { fs.mkdirSync(FONT_DIR, { recursive: true }); } catch (e) {}
+var FONT_TYPES = { woff2: 'font/woff2', woff: 'font/woff', ttf: 'font/ttf', otf: 'font/otf' };
+app.use('/fonts', express.static(FONT_DIR, { setHeaders: function (res) { res.setHeader('Cache-Control', 'public, max-age=86400'); } }));
+function cleanCustomFonts(list) {
+  if (list === undefined || list === null) return [];
+  if (!Array.isArray(list)) throw 'The imported fonts are not valid.';
+  if (list.length > 30) throw 'At most 30 imported fonts.';
+  var out = [], seen = {};
+  list.forEach(function (f) {
+    if (!f || typeof f !== 'object') throw 'An imported font is not valid.';
+    var name = String(f.name || '').trim();
+    if (!/^[A-Za-z0-9 _-]{1,40}$/.test(name)) throw 'A font name can only have letters, numbers, spaces, - and _ (up to 40).';
+    if (seen[name.toLowerCase()]) throw 'Two imported fonts are called "' + name + '".';
+    seen[name.toLowerCase()] = 1;
+    var src = String(f.src || '').trim(), css = String(f.css || '').trim(), item = { name: name };
+    if (src) {
+      var local = /^\/fonts\/([A-Za-z0-9_-]{1,80}\.(?:woff2?|ttf|otf))$/.exec(src);
+      if (local) {
+        // file gone (deleted by hand): drop just this font, don't reject the whole scene.json
+        if (!fs.existsSync(path.join(FONT_DIR, local[1]))) { console.log('[scene] font file missing, dropped: ' + src); return; }
+      }
+      else if (!/^https:\/\/[^\s"'()<>]{1,400}$/i.test(src)) throw 'The address for the font "' + name + '" must start with https://.';
+      item.src = src;
+    } else if (css) {
+      if (!/^https:\/\/[^\s"'()<>]{1,600}$/i.test(css)) throw 'The CSS link for the font "' + name + '" must start with https://.';
+      item.css = css;
+    } else throw 'The font "' + name + '" has no file or link.';
+    out.push(item);
+  });
+  return out;
+}
+function cleanUnusedFonts(settings) {
+  var used = {};
+  (settings.customFonts || []).forEach(function (f) { if (f.src && f.src.indexOf('/fonts/') === 0) used[f.src.slice(7)] = 1; });
+  try {
+    fs.readdirSync(FONT_DIR).forEach(function (file) {
+      if (used[file] || !/\.(woff2?|ttf|otf)$/i.test(file)) return;
+      var full = path.join(FONT_DIR, file);
+      if (Date.now() - fs.statSync(full).mtimeMs < 60 * 60 * 1000) return; // uploaded in the last hour: maybe not saved yet
+      fs.unlinkSync(full);
+      console.log('[scene] unused font file deleted: ' + file);
+    });
+  } catch (e) {}
+}
+// Upload a font file: POST /api/scene/font?name=My+Font&ext=woff2 with the file as the body.
+app.post('/api/scene/font', express.raw({ type: '*/*', limit: '10mb' }), function (req, res) {
+  if (!hubAdminOk(req)) return res.status(401).json({ error: adminPassword() ? 'Wrong admin password.' : 'Set a password in admin_panel_secret.json first.' });
+  var name = String(req.query.name || '').trim(), ext = String(req.query.ext || '').toLowerCase().replace(/^\./, '');
+  if (!/^[A-Za-z0-9 _-]{1,40}$/.test(name)) return res.status(400).json({ error: 'A font name can only have letters, numbers, spaces, - and _ (up to 40).' });
+  if (!FONT_TYPES[ext]) return res.status(400).json({ error: 'Pick a .woff2, .woff, .ttf or .otf file.' });
+  var buf = req.body;
+  if (!Buffer.isBuffer(buf) || buf.length < 100) return res.status(400).json({ error: 'That file is empty or not a font.' });
+  // check the file really is a font (its first bytes)
+  var magic = buf.slice(0, 4).toString('latin1'), hex = buf.slice(0, 4).toString('hex');
+  if (!(magic === 'wOF2' || magic === 'wOFF' || magic === 'OTTO' || magic === 'true' || hex === '00010000')) return res.status(400).json({ error: 'That file is not a font (.woff2, .woff, .ttf or .otf).' });
+  var file = name.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) + '-' + Date.now().toString(36) + '.' + ext;
+  fs.writeFileSync(path.join(FONT_DIR, file), buf);
+  console.log('[scene] font imported: ' + file);
+  res.json({ ok: true, font: { name: name, src: '/fonts/' + file } });
+});
 var SCENE_TEXT = ['tabTitle', 'titleBold', 'titleRest', 'liveTag', 'season', 'website', 'host'];
 function validDay(s) {
   var m = /^(\d\d)-(\d\d)$/.exec(s || '');
@@ -5912,8 +5976,11 @@ function cleanSceneInner(o) {
   if (sid) { var sm = /(?:v=|youtu[.]be[/]|[/]live[/]|[/]shorts[/]|[/]embed[/])([A-Za-z0-9_-]{11})/.exec(sid); if (sm) sid = sm[1]; }
   if (sid && !/^[A-Za-z0-9_-]{11}$/.test(sid)) return 'The stream ID must be the 11 characters of the video ID (or a youtube link).';
   out.streamId = sid;
+  try { out.customFonts = cleanCustomFonts(o.customFonts); } catch (e) { return String(e); }
   out.font = o.font === undefined ? SCENE_DEFAULTS.font : o.font;
-  if (SCENE_FONTS.indexOf(out.font) < 0) return 'Pick a font from the list.';
+  if (typeof out.font !== 'string') return 'Pick a font from the list.';
+  // a font that isn't offered any more (or an imported one whose file is gone): back to the default
+  if (SCENE_FONTS.indexOf(out.font) < 0 && !out.customFonts.some(function (f) { return f.name === out.font; })) out.font = SCENE_DEFAULTS.font;
   // loading screen
   var lt = o.loadingText === undefined ? SCENE_DEFAULTS.loadingText : o.loadingText, ld = o.loadingDoneText === undefined ? SCENE_DEFAULTS.loadingDoneText : o.loadingDoneText;
   if (typeof lt !== 'string' || typeof ld !== 'string') return 'The loading texts must be text.';
@@ -5960,7 +6027,7 @@ function cleanSceneInner(o) {
     if (typeof cv !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(cv)) return 'The colour for "' + ck + '" must look like #ff2fb0.';
     st[ck] = cv.toLowerCase();
   }
-  var snum = { cardRadius: [0, 100], imageRadius: [0, 50], cardBorderWidth: [0, 10], bgVideoOpacity: [0, 100] };
+  var snum = { cardRadius: [0, 100], imageRadius: [0, 50], cardBorderWidth: [0, 10], bgVideoOpacity: [0, 100], countOffset: [-30, 30] };
   for (var nk in snum) {
     var nv = so[nk];
     if (nv === undefined || nv === null || nv === '') continue;
@@ -6008,7 +6075,7 @@ function cleanSceneInner(o) {
       var tc = {};
       if (tp.font) {
         var fn = String(tp.font).trim();
-        if (!/^[A-Za-z0-9 ]{1,40}$/.test(fn)) throw 'The font for the ' + part + ' can only have letters, numbers and spaces (a Google Fonts name).';
+        if (!/^[A-Za-z0-9 _-]{1,40}$/.test(fn)) throw 'The font for the ' + part + ' can only have letters, numbers, spaces, - and _ (a Google Fonts name or one of your imported fonts).';
         tc.font = fn;
       }
       if (tp.size !== undefined && tp.size !== null && tp.size !== '') {
@@ -6051,7 +6118,7 @@ var SceneSettings = Object.assign({}, SCENE_DEFAULTS);
 })();
 app.get('/api/scene', function (req, res) {
   res.setHeader('Cache-Control', 'no-store');
-  res.json({ settings: SceneSettings, defaults: SCENE_DEFAULTS, effectList: SCENE_EFFECTS });
+  res.json({ settings: SceneSettings, defaults: SCENE_DEFAULTS, effectList: SCENE_EFFECTS, fonts: SCENE_FONTS });
 });
 app.post('/api/scene', jsonParser, function (req, res) {
   if (!hubAdminOk(req)) return res.status(401).json({ error: adminPassword() ? 'Wrong admin password.' : 'Set a password in admin_panel_secret.json first.' });
@@ -6062,6 +6129,7 @@ app.post('/api/scene', jsonParser, function (req, res) {
   fs.renameSync(tmp, SCENE_FILE);
   SceneSettings = c;
   console.log('[scene] settings saved from admin.html');
+  cleanUnusedFonts(c);
   res.json({ ok: true, settings: c });
 });
 

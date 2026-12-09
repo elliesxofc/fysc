@@ -23,6 +23,34 @@
       sceneReq.send();
       if (sceneReq.status === 200) SCENE = JSON.parse(sceneReq.responseText).settings || SCENE;
     } catch (e) {}
+    // ?preview=1: the live preview in admin.html's Scene settings. It shows
+    // the settings being edited (not saved yet), which admin.html keeps in
+    // localStorage under fysc_scene_preview.
+    var SCENE_PREVIEW = new URLSearchParams(location.search).get('preview') === '1';
+    if (SCENE_PREVIEW) {
+      try {
+        var pv = JSON.parse(localStorage.getItem('fysc_scene_preview') || 'null');
+        if (pv && typeof pv === 'object') SCENE = Object.assign({}, SCENE, pv);
+      } catch (e) {}
+    }
+    // Imported fonts (Scene settings > Your fonts): a font file (uploaded, or a link to one) gets an
+    // @font-face, a CSS link (e.g. Google Fonts) gets a <link>. Their names aren't fetched from Google.
+    var CUSTOM_FONTS = {};
+    (function loadCustomFonts() {
+      var list = Array.isArray(SCENE.customFonts) ? SCENE.customFonts : [], faces = [];
+      list.forEach(function (f) {
+        if (!f || !f.name) return;
+        CUSTOM_FONTS[f.name] = true;
+        if (f.src) {
+          var ext = (/\.(woff2?|ttf|otf)(?:[?#].*)?$/i.exec(f.src) || [])[1];
+          var fmt = ext ? { woff2: 'woff2', woff: 'woff', ttf: 'truetype', otf: 'opentype' }[ext.toLowerCase()] : '';
+          faces.push("@font-face { font-family: '" + f.name + "'; src: url(\"" + f.src + "\")" + (fmt ? " format('" + fmt + "')" : '') + "; font-display: swap; }");
+        } else if (f.css) {
+          var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = f.css; document.head.appendChild(l);
+        }
+      });
+      if (faces.length) { var st = document.createElement('style'); st.id = 'custom-fonts'; st.textContent = faces.join(' '); document.head.appendChild(st); }
+    })();
     if (SCENE.tabTitle) document.title = SCENE.tabTitle;
     // Scene settings > Style: colours, shapes, hidden parts and custom CSS (the options of lcedit.com/top50's Styling tab).
     (function applySceneStyle() {
@@ -50,6 +78,7 @@
       if (st.nameAlign) css.push('.chart-name-text { flex: 1; text-align: ' + st.nameAlign + '; }');
       if (st.countAlign) css.push('.chart-info { align-items: ' + al[st.countAlign] + '; }');
       if (st.countWeight) css.push('#frame .odometer { font-weight: ' + st.countWeight + ' !important; }');
+      if (st.countOffset) css.push('#frame .chart-card .odometer { top: ' + st.countOffset + 'px; }');
       var hideSel = { ranks: '.chart-rank-box', images: '.chart-avatar-wrap', names: '.chart-name-text', counts: '#frame .chart-card .odometer', gains: '.daily-gain', graphs: '.rank-graph' };
       (st.hide || []).forEach(function (k) { if (hideSel[k]) css.push(hideSel[k] + ' { display: none !important; }'); });
       // Text: font, size, weight, italic, case, spacing for the name, count and rank number (top 50 chart; optionally the fastest row and battle bar too)
@@ -69,7 +98,7 @@
           var rule = [];
           if (tp.font) {
             rule.push("font-family: '" + tp.font + "', sans-serif !important");
-            if (gfonts.indexOf(tp.font) < 0) gfonts.push(tp.font);
+            if (gfonts.indexOf(tp.font) < 0 && !CUSTOM_FONTS[tp.font]) gfonts.push(tp.font);
           }
           if (tp.weight) rule.push('font-weight: ' + tp.weight + ' !important');
           if (tp.italic) rule.push('font-style: italic !important');
@@ -98,10 +127,12 @@
     })();
     // Scene settings: the main font (everything that is Outfit by default).
     if (SCENE.font && SCENE.font !== 'Outfit') {
-      var fontLink = document.createElement('link');
-      fontLink.rel = 'stylesheet';
-      fontLink.href = 'https://fonts.googleapis.com/css2?family=' + encodeURIComponent(SCENE.font).replace(/%20/g, '+') + ':wght@300;400;500;600;700&display=swap';
-      document.head.appendChild(fontLink);
+      if (!CUSTOM_FONTS[SCENE.font]) { // an imported font is already loaded (see loadCustomFonts)
+        var fontLink = document.createElement('link');
+        fontLink.rel = 'stylesheet';
+        fontLink.href = 'https://fonts.googleapis.com/css2?family=' + encodeURIComponent(SCENE.font).replace(/%20/g, '+') + ':wght@300;400;500;600;700&display=swap';
+        document.head.appendChild(fontLink);
+      }
       document.documentElement.style.setProperty('--scene-font', "'" + SCENE.font + "'");
     }
     // Theme: ?theme=dark (or ?theme=light) in the URL wins -- that's the
@@ -660,15 +691,27 @@
     }
     /* As wide as the totals line, shrinking (with fitStatsLine) only when
        the header runs out of room. */
+    /* At least 660px wide, so the scrolling text under the totals has room
+       even when the totals line is short (few channels): its left edge then
+       lines up where it always sat. With the stream stats switched off (or
+       no Stream ID set) the stats block is hidden and the totals and the
+       scrolling text take its place (.header.no-live). */
     .stats {
       position: relative;
       top: -4px;
       flex: 0 1 auto;
-      min-width: 0;
+      min-width: 660px;
       max-width: 900px;
-      grid-template-columns: minmax(0, max-content);
+      grid-template-columns: minmax(0, 1fr);
       text-align: right;
       color: var(--stats);
+    }
+    .header.no-live .live-widgets {
+      display: none;
+    }
+    .header.no-live .stats {
+      min-width: 1000px;
+      max-width: 1000px;
     }
     .stats-line {
       font-size: 26px;
@@ -1167,11 +1210,13 @@
     .count {
       line-height: 1;
     }
-    /* The chart cards' count sits a little lower, under the name. Shifted
-       visually only, so the card's layout and fitOdo's sizing don't change. */
+    /* The count sits under the name, and the name + count pair is centred
+       in the card by .chart-info's flexbox. (It used to be pushed down with
+       top: 7px, which the centring didn't know about: with a bigger count,
+       another font or the light cards the number ran into the card's
+       bottom edge.) Scene settings > Style > "Count up/down" nudges it. */
     #frame .chart-card .odometer {
       position: relative;
-      top: 7px;
     }
     /* Every odometer on the page: Arimo Bold. */
     /* nowrap: a count too long for its card shrinks (see fitOdo) instead
@@ -2686,8 +2731,8 @@
         <div class="title-sub">
           <div class="title-tag">
             <span class="is-on">LIVE INTERACTIVE STREAM</span>
-            <span>SEASON 1 &middot; tnstats.dev</span>
-            <span>STREAM HOSTED BY <span class="tag-host" data-text="tnstats">tnstats</span></span>
+            <span>SEASON 1</span>
+            <span>STREAM HOSTED BY <span class="tag-host" data-text=""></span></span>
           </div>
           <div class="clock">
             <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
@@ -5333,7 +5378,11 @@
     // Scene settings: the big title and the tag lines. A line left empty
     // in the settings is taken out of the rotation.
     (function applySceneText() {
-      if (!('season' in SCENE)) return; // server didn't answer -- keep what's in the page
+      if (!('season' in SCENE)) { // server didn't answer -- keep what's in the page, minus the empty host line
+        var hostTag = document.querySelector('.title-tag .tag-host');
+        if (hostTag && !hostTag.textContent.trim()) hostTag.parentNode.remove();
+        return;
+      }
       var b = document.querySelector('.header .title > b');
       if (b) {
         b.textContent = SCENE.titleBold;
@@ -5352,7 +5401,10 @@
     (function applySceneWidgets() {
       var lines = document.querySelectorAll('.live-widgets .live-line');
       // no Stream ID set in admin.html = nothing to show (it used to fall back to FYSC Season 1's stream)
-      if ((SCENE.showStreamStats === false || !String(SCENE.streamId || '').trim()) && lines[0]) lines[0].style.display = 'none';
+      if ((SCENE.showStreamStats === false || !String(SCENE.streamId || '').trim()) && lines[0]) {
+        lines[0].style.display = 'none';
+        document.querySelector('.header').classList.add('no-live'); // the totals and scrolling text take its place
+      }
     })();
     const TITLE_TAG_MS = (Number(SCENE.tagSeconds) || 10) * 1000;
     // How long "tnstats" keeps its blue and white gradient once the host
@@ -5617,8 +5669,8 @@
     // while it has nothing to say (no song playing; event off, no boost).
     const SONG_SVG = '<svg viewBox="0 0 18 22"><path fill="#ff7eb6" d="M7 3v11.3A3.5 3.5 0 1 0 9 17.5V8h6V3z"/></svg>';
     const EFFECT_SVG = '<svg viewBox="0 0 18 22"><path fill="#f59e0b" d="M9 2l2.2 5.6 6 .5-4.6 3.9 1.5 6L9 14.8 3.9 18l1.5-6L.8 8.1l6-.5z"/></svg>';
+    // (The NOW PLAYING item for the stream PC's music player isn't in the public version.)
     const LIVE_TICKER_HTML =
-      '<span class="ticker-item tk-song">' + SONG_SVG + 'NOW PLAYING <em class="tk-song-name"></em> <b class="tk-song-time"></b></span>' +
       '<span class="ticker-item tk-effect">' + EFFECT_SVG + '<span class="tk-effect-text"></span></span>';
     // Last values written, so unchanged ones aren't rewritten every second.
     // Reset by setTickerNow, whose new track starts out empty.

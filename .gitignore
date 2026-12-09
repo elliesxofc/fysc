@@ -19,6 +19,7 @@ commands.json
 commands.json.tmp
 scene.json
 scene.json.tmp
+fonts/
 command_usage.json
 command_leaderboard.json
 admin_actions.json
